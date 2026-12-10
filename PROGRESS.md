@@ -15,18 +15,18 @@ Updated after every milestone. The plan is in `SPEC.md` (the full spec) and `SPE
 | M5        | 8 archetypes with their own rules (Sabotage tree, The Merge, drone hives, Safety Constraints), 4 difficulties, 15 mods, emergent behaviors, 42 world events, 8 synergies, 30 achievements, profile with unlocks, new-game wizard                                                                                                                                             | `docs/screenshots/m5-*`  |
 | M6        | Five Decay Stages with "Update installing…" transitions, Brightpath logos, printed map (halftone, border flood, veins, fog), the eerie layer with Unease (grain, vignette, flicker, subliminal frames, whispers, ghost cursor), pause menu, World stats, emblems, badges, PWA icons, phone layout                                                                            | `docs/screenshots/m6-*`  |
 | M6.5      | Story in five Acts with flickering title cards, the Memo leak, the Internal Channel (Margot, Teo, Jules and HALCYON), closing words for every ending, the Last Prompt, and the Press Room: 68 article templates plus the final pages, across five outlets, 31 to 42 papers a match, ADVISORY warnings, decaying late papers, clickable country names, the end-screen archive | `docs/screenshots/m65-*` |
+| M7        | Full synth audio: a generative score for each Decay Stage (composed from the match seed, crossfading between stages, muffled when paused, with a heartbeat that keeps time with the map), 30 SFX, 11 stingers, HALCYON's hum and the eerie buzz and whisper, a mixer with mute (HUD button and V), and `AUDIO_PLAN.md` for the optional ElevenLabs pass (not generated)      | `docs/screenshots/m7-*`  |
 
 ## In progress
 
-- M7: full synth audio, and `AUDIO_PLAN.md` for the premium pass.
+- M8: saves, profile, full settings, colorblind mode.
 
 ## Next
 
-1. M7: full synth audio, and `AUDIO_PLAN.md` for the premium ElevenLabs pass (written, not generated: waits for Zach's approval)
-2. M8: saves, profile, full settings, colorblind mode
-3. M9: tutorial and How to Play
-4. M10: balance bot, QA pass, README
-5. `MORNING_REPORT.md`
+1. M8: saves, profile, full settings, colorblind mode
+2. M9: tutorial and How to Play
+3. M10: balance bot, QA pass, README
+4. `MORNING_REPORT.md`
 
 ## Known bugs and rough edges
 
@@ -37,4 +37,4 @@ Updated after every milestone. The plan is in `SPEC.md` (the full spec) and `SPE
 
 ## Needs Zach
 
-- Approve `AUDIO_PLAN.md` (written in M7) before any ElevenLabs audio is generated.
+- Approve `AUDIO_PLAN.md` (written in M7) before any ElevenLabs audio is generated. The game is complete without it: every sound is synthesized.

@@ -162,9 +162,14 @@
   gap: var(--space-2);
 }
 
-.game-stats-button {
+.game-stats-button,
+.game-mute-button {
   min-width: 44px;
   padding: 0 var(--space-3);
+}
+
+.game-mute-button[aria-pressed='true'] {
+  color: var(--danger, currentColor);
 }
 
 /* ---------- Pause menu ---------- */

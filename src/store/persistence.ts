@@ -15,6 +15,7 @@ export const STORAGE_KEYS = {
   reduceMotion: `${PREFIX}reduce-motion`,
   story: `${PREFIX}story`,
   pressPause: `${PREFIX}press-pause`,
+  audio: `${PREFIX}audio`,
 } as const;
 
 function storage(): Storage | null {

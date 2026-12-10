@@ -4,6 +4,7 @@ import { GREETING_DAYS, GREETINGS } from '../../data/stageText';
 import { spendable } from '../../sim/economy';
 import { recentComputeRate, worldTotals } from '../../sim/summary';
 import type { GameState } from '../../sim/types';
+import { useSettingsStore } from '../../store/settingsStore';
 import { useStageStore } from '../../store/stageStore';
 import { BrightpathLogo } from '../art/BrightpathLogo';
 import { useSubliminal } from '../eerie/useSubliminal';
@@ -84,6 +85,25 @@ function PressButton({ game, onPress }: { game: GameState; onPress: () => void }
   );
 }
 
+/** Section 15.3: the mute button on the HUD. */
+function MuteButton() {
+  const muted = useSettingsStore((s) => s.audio.muted);
+  const toggleMute = useSettingsStore((s) => s.toggleMute);
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost game-mute-button"
+      onClick={toggleMute}
+      aria-pressed={muted}
+      aria-keyshortcuts="V"
+      aria-label="Mute sound"
+      title={muted ? 'Sound off (V)' : 'Sound on (V)'}
+    >
+      <Glyph name={muted ? 'speaker-off' : 'speaker'} size={20} />
+    </button>
+  );
+}
+
 export function TopBar({ game, onMenu, onStats, onPress }: TopBarProps) {
   const stage = useStageStore((s) => s.stage);
   const launch = REGION_BY_ID[game.setup.launchRegionId];
@@ -136,6 +156,7 @@ export function TopBar({ game, onMenu, onStats, onPress }: TopBarProps) {
         >
           <Glyph name="chart" size={20} />
         </button>
+        <MuteButton />
         <button type="button" className="btn" onClick={onMenu} aria-keyshortcuts="Escape">
           Menu
         </button>

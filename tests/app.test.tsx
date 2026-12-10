@@ -238,6 +238,35 @@ describe('App routing', () => {
     expect(useSettingsStore.getState().autoCollectBubbles).toBe(false);
   });
 
+  it('mutes from the HUD and with V, and saves the audio settings', async () => {
+    useSettingsStore.getState().setAudio({ muted: false, music: 0.6 });
+    useGameStore.getState().startGame({
+      seed: 'app-audio',
+      launchRegionId: 'germany',
+      startDate: '2031-12-09',
+      modelName: 'HALCYON',
+      companyName: 'Brightpath Labs',
+    });
+    useUiStore.setState({ screen: 'game' });
+    render(<App />);
+    skipActCards();
+    const mute = screen.getByRole('button', { name: 'Mute sound' });
+    expect(mute.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(mute);
+    expect(useSettingsStore.getState().audio.muted).toBe(true);
+    expect(JSON.parse(localStorage.getItem('misaligned:audio') ?? '{}').muted).toBe(true);
+    fireEvent.keyDown(window, { key: 'v' });
+    expect(useSettingsStore.getState().audio.muted).toBe(false);
+
+    // The pause menu carries the Audio settings.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    const menu = await screen.findByRole('dialog', { name: /paused/i });
+    const music = within(menu).getByRole('slider', { name: /Music/ });
+    fireEvent.change(music, { target: { value: '25' } });
+    expect(useSettingsStore.getState().audio.music).toBe(0.25);
+    expect(within(menu).getByRole('radio', { name: 'Synth only' })).toBeTruthy();
+  });
+
   it('breaks the news when humanity notices, pausing until Continue', async () => {
     useGameStore.getState().startGame({
       seed: 'app-breaking',

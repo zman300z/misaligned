@@ -86,6 +86,7 @@ export function BubbleLayer() {
             }}
             type="button"
             className={isLeak ? 'bubble is-leak' : 'bubble is-compute'}
+            data-sfx="none"
             aria-label={
               isLeak
                 ? `Leak in ${where}: destroy ${research} of Kill Switch research`

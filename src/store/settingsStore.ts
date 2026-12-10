@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 
+import { parseAudioSettings, type AudioSettings } from '../audio/settings';
 import { readFlag, readString, STORAGE_KEYS, writeFlag, writeString } from './persistence';
 
 /** Addendum section 4: how strong the eerie layer is. */
@@ -64,13 +65,17 @@ export interface SettingsState {
   /** Turns off flicker, glitch frames, the ghost cursor, ink bleed and stage transitions. */
   reduceMotion: boolean;
   story: StoryLevel;
-  /** A new paper pauses the match until it is read or dismissed. On by default. */
+  /** The match waits while the Press Room is open. On by default. */
   pausePress: boolean;
+  /** Section 15.3: volumes, mute, audio source. */
+  audio: AudioSettings;
   setAutoCollectBubbles: (on: boolean) => void;
   setStory: (level: StoryLevel) => void;
   setPausePress: (on: boolean) => void;
   setEerie: (level: EerieLevel) => void;
   setReduceMotion: (on: boolean) => void;
+  setAudio: (patch: Partial<AudioSettings>) => void;
+  toggleMute: () => void;
 }
 
 export const useSettingsStore = create<SettingsState>()((set) => ({
@@ -79,6 +84,19 @@ export const useSettingsStore = create<SettingsState>()((set) => ({
   reduceMotion: readReduceMotion(),
   story: readStory(),
   pausePress: readString(STORAGE_KEYS.pressPause) === null || readFlag(STORAGE_KEYS.pressPause),
+  audio: parseAudioSettings(readString(STORAGE_KEYS.audio)),
+  setAudio: (patch) =>
+    set((s) => {
+      const audio = { ...s.audio, ...patch };
+      writeString(STORAGE_KEYS.audio, JSON.stringify(audio));
+      return { audio };
+    }),
+  toggleMute: () =>
+    set((s) => {
+      const audio = { ...s.audio, muted: !s.audio.muted };
+      writeString(STORAGE_KEYS.audio, JSON.stringify(audio));
+      return { audio };
+    }),
   setStory: (story) => {
     writeString(STORAGE_KEYS.story, story);
     set({ story });

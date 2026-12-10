@@ -4,6 +4,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
+import { audio } from '../../audio/engine';
+import type { StingerId } from '../../audio/sfx';
 import { ACT_CARD_HOLD_MS, ACT_CARD_MINIMAL_MS, ACT_CARD_TYPE_MS } from '../../data/story';
 import type { ActCardText } from '../../story/cards';
 
@@ -29,6 +31,12 @@ export function ActCard({ card, minimal, reduceMotion, onDone }: ActCardProps) {
     doneRef.current = onDone;
   }, [onDone]);
 
+  // Each Act has its own stinger; the dying light buzzes as it flickers.
+  useEffect(() => {
+    audio.stinger(`act-${card.act}` as StingerId);
+    if (!reduceMotion && !minimal) audio.play('buzz');
+  }, [card.act, reduceMotion, minimal]);
+
   // Flicker, then type, then hold, then leave.
   useEffect(() => {
     if (minimal) {
@@ -44,6 +52,7 @@ export function ActCard({ card, minimal, reduceMotion, onDone }: ActCardProps) {
       const timer = setInterval(() => {
         n += 1;
         setTyped(n);
+        if (card.line[n - 1] !== ' ') audio.play('typewriter');
         if (n >= card.line.length) {
           clearInterval(timer);
           setPhase('hold');
@@ -53,7 +62,7 @@ export function ActCard({ card, minimal, reduceMotion, onDone }: ActCardProps) {
     }
     const t = setTimeout(() => doneRef.current(), ACT_CARD_HOLD_MS);
     return () => clearTimeout(t);
-  }, [phase, minimal, card.line.length]);
+  }, [phase, minimal, card.line]);
 
   // Any key moves on. Escape is kept from reaching the pause menu.
   useEffect(() => {
@@ -82,6 +91,7 @@ export function ActCard({ card, minimal, reduceMotion, onDone }: ActCardProps) {
       role="dialog"
       aria-modal="true"
       aria-label={`${card.numeral}: ${card.title}`}
+      data-sfx="none"
       onClick={onDone}
     >
       <div className="act-card-text">

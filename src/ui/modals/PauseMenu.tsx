@@ -7,7 +7,7 @@ import { BrightpathLogo } from '../art/BrightpathLogo';
 import { HalcyonWordmark } from '../art/HalcyonWordmark';
 import { useSubliminal } from '../eerie/useSubliminal';
 import { useFocusTrap } from '../hooks/useFocusTrap';
-import { DisplaySettings, GameplaySettings } from '../screens/SettingsScreen';
+import { AudioSettings, DisplaySettings, GameplaySettings } from '../screens/SettingsScreen';
 
 interface PauseMenuProps {
   game: GameState;
@@ -66,6 +66,7 @@ export function PauseMenu({ game, onResume, onStats, onPress, onHelp, onQuit }: 
           </button>
         </nav>
         <section className="pause-settings" aria-label="Quick settings">
+          <AudioSettings />
           <DisplaySettings />
           <GameplaySettings />
         </section>

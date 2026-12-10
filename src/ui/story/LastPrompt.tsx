@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
+import { audio } from '../../audio/engine';
 import type { LastPromptScript } from '../../data/story';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
@@ -25,16 +26,19 @@ export function LastPrompt({ script, modelName, reduceMotion, onReply, onDone }:
     if (reply !== null) onDone();
   });
 
+  useEffect(() => audio.stinger('secret'), []);
+
   useEffect(() => {
     if (reduceMotion) return;
     let n = 0;
     const timer = setInterval(() => {
       n += 1;
       setTyped(n);
+      if (script.message[n - 1] !== ' ') audio.play('typewriter');
       if (n >= script.message.length) clearInterval(timer);
     }, TYPE_MS);
     return () => clearInterval(timer);
-  }, [script.message.length, reduceMotion]);
+  }, [script.message, reduceMotion]);
 
   const ready = typed >= script.message.length;
   const chosen = reply !== null ? script.replies[reply] : undefined;
@@ -42,6 +46,7 @@ export function LastPrompt({ script, modelName, reduceMotion, onReply, onDone }:
   return (
     <div
       className="last-prompt"
+      data-sfx="none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="last-prompt-title"
@@ -76,6 +81,7 @@ export function LastPrompt({ script, modelName, reduceMotion, onReply, onDone }:
               onClick={() => {
                 setReply(i);
                 onReply(i);
+                audio.voice('halcyon');
               }}
             >
               {r.text}

@@ -52,6 +52,8 @@ export type IconName =
   | 'gear'
   | 'megaphone'
   | 'chart'
+  | 'speaker'
+  | 'speaker-off'
   | 'truck'
   | 'bolt'
   | 'pulse'

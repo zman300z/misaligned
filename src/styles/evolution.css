@@ -676,7 +676,8 @@
 }
 
 /* A greyed-out teal button is hard to read; show "can't yet" as a plain button. */
-.evo-actions .btn:disabled {
+.evo-actions .btn:disabled,
+.evo-actions .btn[aria-disabled='true'] {
   opacity: 1;
   background: var(--paper-shade);
   border-color: var(--border);

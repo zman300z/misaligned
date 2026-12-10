@@ -88,6 +88,7 @@ export function Newsstand({
             <ol
               className="press-stack"
               aria-label={archive ? 'Every paper, oldest first' : 'Papers, newest first'}
+              data-sfx="page"
             >
               {ordered.map((p) => {
                 const unread = !read.includes(p.id);
@@ -121,7 +122,7 @@ export function Newsstand({
             </ol>
             <div className="press-reader" ref={readerRef}>
               {paper && <PaperView key={paper.id} paper={paper} onLink={onLink} />}
-              <nav className="press-nav" aria-label="Turn the page">
+              <nav className="press-nav" aria-label="Turn the page" data-sfx="page">
                 <button
                   type="button"
                   className="btn btn-ghost"

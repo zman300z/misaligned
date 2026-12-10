@@ -2,6 +2,7 @@
  * The detail card for the selected node: what it does, what it needs, HALCYON's
  * line (redacted until evolved) and the Evolve or Roll Back button.
  */
+import { audio } from '../../audio/engine';
 import { NODE_BY_ID, TREES, type EvolutionNode } from '../../data/evolution';
 import { checkEvolve, checkRollBack, nodeStatus, requirementMet } from '../../sim/evolution';
 import { spendable } from '../../sim/economy';
@@ -52,6 +53,8 @@ export function NodeDetail({ game, node, compiling, onEvolve, onRollBack }: Node
   const tree = TREES.find((t) => t.id === node.tree);
   const effects = effectLines(node.effects);
   const have = spendable(game.compute);
+  /** Not enough COMPUTE: the button stays pressable so it can say no. */
+  const refuse = () => audio.play('cant-afford');
 
   let evolveNote = '';
   if (evolve.reason === 'locked') evolveNote = 'Meet the requirements above to unlock it.';
@@ -138,8 +141,10 @@ export function NodeDetail({ game, node, compiling, onEvolve, onRollBack }: Node
             <button
               type="button"
               className="btn"
-              disabled={!rollBack.ok}
-              onClick={onRollBack}
+              data-sfx="none"
+              disabled={!rollBack.ok && rollBack.reason !== 'unaffordable'}
+              aria-disabled={!rollBack.ok || undefined}
+              onClick={rollBack.ok ? onRollBack : refuse}
               aria-describedby="evo-action-note"
             >
               Roll back · {rollBack.cost} COMPUTE
@@ -153,8 +158,10 @@ export function NodeDetail({ game, node, compiling, onEvolve, onRollBack }: Node
             <button
               type="button"
               className="btn btn-primary evo-evolve"
-              disabled={!evolve.ok}
-              onClick={onEvolve}
+              data-sfx="none"
+              disabled={!evolve.ok && evolve.reason !== 'unaffordable'}
+              aria-disabled={!evolve.ok || undefined}
+              onClick={evolve.ok ? onEvolve : refuse}
               aria-describedby={evolveNote ? 'evo-action-note' : undefined}
             >
               Evolve · {evolve.cost} COMPUTE

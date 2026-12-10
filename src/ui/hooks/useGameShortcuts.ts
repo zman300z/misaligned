@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 
 import type { GameSpeed } from '../../data/balance';
 import { useGameStore } from '../../store/gameStore';
+import { useSettingsStore } from '../../store/settingsStore';
+import { setSpeedWithSound, togglePauseWithSound } from '../audio/controls';
 
 const SPEED_KEYS: Readonly<Record<string, GameSpeed>> = { '1': 1, '2': 2, '3': 3 };
 
@@ -23,7 +25,7 @@ interface ShortcutOptions {
 
 /**
  * Space pauses and resumes, 1, 2 and 3 set the speed, M opens MODEL, P the Press
- * Room, C collects a bubble and Escape opens the pause menu.
+ * Room, C collects a bubble, V mutes and Escape opens the pause menu.
  */
 export function useGameShortcuts({
   enabled = true,
@@ -38,12 +40,12 @@ export function useGameShortcuts({
       // and React can re-enable these shortcuts before the event reaches the window.
       if (e.defaultPrevented) return;
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
-      const { togglePause, setSpeed, dispatch, game } = useGameStore.getState();
+      const { dispatch, game } = useGameStore.getState();
       if (e.key === ' ') {
         // A focused button already treats Space as a click.
         if (e.target instanceof HTMLButtonElement) return;
         e.preventDefault();
-        togglePause();
+        togglePauseWithSound();
         return;
       }
       if (e.key === 'Escape' && onMenu) {
@@ -62,6 +64,11 @@ export function useGameShortcuts({
         onPress();
         return;
       }
+      if (key === 'v') {
+        e.preventDefault();
+        useSettingsStore.getState().toggleMute();
+        return;
+      }
       if (key === 'c') {
         const oldest = game?.bubbles[0];
         if (oldest) {
@@ -73,7 +80,7 @@ export function useGameShortcuts({
       const speed = SPEED_KEYS[e.key];
       if (speed) {
         e.preventDefault();
-        setSpeed(speed);
+        setSpeedWithSound(speed);
       }
     };
     window.addEventListener('keydown', onKeyDown);

@@ -532,6 +532,29 @@ html[data-reduce-motion] .game-compute-value {
   color: var(--text-muted);
 }
 
+.setting-slider {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) 1fr 3.5em;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.setting-slider input {
+  width: 100%;
+  accent-color: var(--brand-strong);
+}
+
+.setting-slider input:disabled {
+  opacity: 0.45;
+}
+
+.setting-slider-value {
+  font-family: var(--font-numbers);
+  font-size: var(--text-sm);
+  text-align: right;
+  color: var(--text-muted);
+}
+
 .settings-stack {
   display: flex;
   flex-direction: column;

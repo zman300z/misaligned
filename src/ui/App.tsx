@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 
 import { useStageStore } from '../store/stageStore';
 import { useUiStore, type ScreenId } from '../store/uiStore';
+import { AudioDirector } from './audio/AudioDirector';
 import { useReduceMotion } from './hooks/useReduceMotion';
 import { ColdOpenScreen } from './screens/ColdOpenScreen';
 import { CreditsScreen } from './screens/CreditsScreen';
@@ -41,6 +42,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'never'}>
       <StageController />
+      <AudioDirector />
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={screen}
