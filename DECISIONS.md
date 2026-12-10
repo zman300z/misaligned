@@ -31,6 +31,19 @@ Where the spec was unclear or a connector was missing, this file records the cho
 13. **PWA icon.** The manifest uses the SVG mark for now. M6 adds the 192, 512 and maskable PNG icons alongside the final brand assets.
 14. **Offline cache skips non-Latin font subsets.** All game text is Latin script, so the service worker precache leaves out Cyrillic, Greek and Vietnamese font files, roughly halving its size (23 files, about 900 KB). Browsers still fetch any subset on demand if needed.
 
+## M1 decisions
+
+15. **60 regions instead of about 55.** The spec's hard targets (Greenland, Iceland, Madagascar, New Zealand) and other islands with their own networks (Sri Lanka, Taiwan, Japan, the Philippines) stay separate, and so do the largest economies. Smaller neighbors are grouped, which lands at 60.
+16. **Groupings are geographic, not political.** Disputed or partly recognized areas join the region around them under neutral names: Kosovo and Northern Cyprus are in Southeast Europe, Western Sahara is in the Maghreb, Somaliland is in the Horn of Africa, and Palestine is in Levant & Iraq. Taiwan is its own region because it is an island with its own networks.
+17. **Countries too small for the 1:110m map still count.** Micro-states and small island nations (for example Singapore, Malta, Bahrain, the Maldives, Hong Kong and Mauritius) are added to the population of the region around them and named in that region's "Includes" line. World population totals about 8.25 billion.
+18. **French Guiana is split from France.** world-atlas draws it as part of France's shape. Polygons west of 30°W move to Venezuela & the Guianas.
+19. **Some land isn't playable.** Antarctica isn't drawn. The French Southern and Antarctic Lands and the Falkland Islands are drawn as plain land but belong to no region, because almost nobody lives there.
+20. **The map's seam is in the Bering Strait.** The Natural Earth projection is rotated so the edge falls at 169.2°W, which keeps Russia in one piece. A few small Alaskan islands west of that line are drawn beside Chukotka, where they really are. Region bounds, used for framing and zooming, ignore islands smaller than 1% of a region's largest landmass.
+21. **Land neighbors match the map exactly.** A test checks that every region pair sharing a border on the map is listed in `landNeighbors`, and every listed pair shares a border, except pairs in `EXTRA_LAND_LINKS`, which is empty for now. Crossings by sea are left to undersea cables and satellite uplinks.
+22. **The map is projected once.** Paths are computed into a fixed 1000-unit space. Pan and zoom move one SVG group with a CSS transform. The 60 region paths are memoized, so hovering and panning don't re-render them. Strokes and the ocean dot grid keep their on-screen size at every zoom level, and the ocean fills the whole frame.
+23. **Choosing a launch market takes two steps.** The spec says "click to deploy". Clicking a region selects it and shows its full details, and a "Deploy in …" button confirms, so a stray click can't start a match. A dropdown lists every region for keyboard and screen-reader players. The boot sequence animation arrives with the visual identity pass in M6.
+24. **Test colors on the game screen.** Until M2's simulation drives the map, the game screen colors regions from seeded test statuses (`src/ui/map/testData.ts`), which M2 deletes.
+
 ## Environment notes
 
 - **The project lives in a OneDrive-synced folder.** OneDrive can lock files in `node_modules` during `npm install` and builds, causing EPERM errors, and it will try to sync tens of thousands of dependency files. I'll build here as requested. If installs or builds fail on file locks, the fix is to pause OneDrive syncing or move the project to a folder outside OneDrive.

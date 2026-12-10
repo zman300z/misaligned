@@ -5,6 +5,7 @@ import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/screens.css';
+import './styles/map.css';
 import { App } from './ui/App';
 
 const container = document.getElementById('root');

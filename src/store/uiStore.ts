@@ -25,7 +25,10 @@ export interface UiState {
   history: ScreenId[];
   profileTab: ProfileTab;
   outcome: OutcomeKind | null;
+  /** The region selected on the in-game map (opens the Country Card from M6). */
+  selectedRegionId: string | null;
   go: (screen: ScreenId) => void;
+  selectRegion: (regionId: string | null) => void;
   back: () => void;
   openProfile: (tab: ProfileTab) => void;
   showEnd: (outcome: OutcomeKind) => void;
@@ -43,6 +46,9 @@ export const useUiStore = create<UiState>()((set) => ({
   history: [],
   profileTab: 'unlocks',
   outcome: null,
+  selectedRegionId: null,
+
+  selectRegion: (selectedRegionId) => set({ selectedRegionId }),
 
   go: (screen) =>
     set((state) =>

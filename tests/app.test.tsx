@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { useSetupStore } from '../src/store/setupStore';
 import { useUiStore } from '../src/store/uiStore';
 import { App } from '../src/ui/App';
 
@@ -11,7 +12,14 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  useUiStore.setState({ screen: 'title', history: [], profileTab: 'unlocks', outcome: null });
+  useUiStore.setState({
+    screen: 'title',
+    history: [],
+    profileTab: 'unlocks',
+    outcome: null,
+    selectedRegionId: null,
+  });
+  useSetupStore.setState({ launchRegionId: null });
 });
 
 afterEach(cleanup);
@@ -44,8 +52,18 @@ describe('App routing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Deploy' }));
     expect(await screen.findByRole('heading', { name: 'Launch Market' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Deploy here' }));
+    // Deploy stays disabled until a launch market is chosen.
+    const deploy = screen.getByRole('button', { name: 'Deploy' }) as HTMLButtonElement;
+    expect(deploy.disabled).toBe(true);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Launch market' }), {
+      target: { value: 'iceland' },
+    });
+    expect(screen.getByRole('heading', { name: 'Iceland' })).toBeTruthy();
+    expect(screen.getByText('Population')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deploy in Iceland' }));
     expect(await screen.findByText('COMPUTE')).toBeTruthy();
+    expect(screen.getByText('Launched in Iceland')).toBeTruthy();
   });
 
   it('reaches every menu screen and comes back', async () => {
