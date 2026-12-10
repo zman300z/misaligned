@@ -1,0 +1,20 @@
+/*
+ * All typefaces are bundled from npm (@fontsource, SIL Open Font License).
+ * Nothing is hotlinked. Each file only downloads when its glyphs are used.
+ *
+ *   Stages 1-2 UI     Nunito
+ *   Stage 3 UI        Inter
+ *   Stages 4-5 UI     IBM Plex Mono
+ *   Mastheads         Playfair Display
+ *   Newspaper body    Source Serif 4
+ *   Final paper       Caveat (handwritten)
+ */
+@import '@fontsource-variable/nunito/wght.css';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+@import '@fontsource-variable/playfair-display/wght.css';
+@import '@fontsource-variable/source-serif-4/wght.css';
+@import '@fontsource-variable/source-serif-4/wght-italic.css';
+@import '@fontsource-variable/caveat/wght.css';

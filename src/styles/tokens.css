@@ -1,0 +1,87 @@
+/*
+ * Design tokens: Stage 1 ("Launch") of the Halcyon Console.
+ * Decay Stages 2 to 5 override these variables in stages.css (added in M6),
+ * so every component restyles itself when the stage changes.
+ */
+:root {
+  /* Palette (spec Section 14.2) */
+  --paper: #f3eee5;
+  --paper-shade: #e7e0d3;
+  --ink: #1d1c21;
+  --ink-soft: #4a4750;
+  --land: #cfc6b6;
+  --teal: #0e9f9a;
+  --teal-deep: #0a7672;
+  --oxblood: #6e1423;
+  --signal: #ff5a1f;
+  --butter: #f2c14e;
+  --violet: #7b4dff;
+  --ocean: #dce3dd;
+
+  /* Semantic roles */
+  --bg: var(--paper);
+  --surface: var(--paper-shade);
+  --surface-raised: #fbf8f2;
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --border: rgba(29, 28, 33, 0.14);
+  --brand: var(--teal);
+  --brand-text: var(--teal-deep);
+  /* Filled brand surfaces that carry white text: teal-deep is 5.5:1 with white; plain teal is only 3.3:1. */
+  --brand-strong: var(--teal-deep);
+  --brand-strong-hover: #075c59;
+  --on-brand: #ffffff;
+  --danger: var(--signal);
+  --compute: var(--butter);
+  --leak: var(--violet);
+  --focus-ring: var(--teal);
+
+  /* Typography (spec Section 14.4) */
+  --font-ui: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  --font-grotesk: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --font-masthead: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+  --font-news: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif;
+  --font-hand: 'Caveat Variable', 'Caveat', cursive;
+  --font-numbers: var(--font-ui);
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.5rem;
+  --text-hero: clamp(3rem, 9vw, 7.5rem);
+
+  /* Shape */
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+
+  /* Depth */
+  --shadow-sm: 0 1px 2px rgba(29, 28, 33, 0.08), 0 2px 6px rgba(29, 28, 33, 0.06);
+  --shadow: 0 4px 12px rgba(29, 28, 33, 0.08), 0 12px 32px rgba(29, 28, 33, 0.08);
+  --shadow-lg: 0 10px 30px rgba(29, 28, 33, 0.12), 0 30px 60px rgba(29, 28, 33, 0.1);
+
+  /* Spacing (4px scale) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* Motion */
+  --ease-friendly: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration: 220ms;
+  --duration-slow: 420ms;
+
+  /* UI scale, set from settings (M8) */
+  --ui-scale: 1;
+}
