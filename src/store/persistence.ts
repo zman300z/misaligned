@@ -11,6 +11,8 @@ export const STORAGE_KEYS = {
   autosave: `${PREFIX}autosave`,
   autoCollectBubbles: `${PREFIX}auto-collect-bubbles`,
   profile: `${PREFIX}profile`,
+  eerie: `${PREFIX}eerie`,
+  reduceMotion: `${PREFIX}reduce-motion`,
 } as const;
 
 function storage(): Storage | null {

@@ -3,7 +3,6 @@
  * line for undersea cables, a printed dotted arc for satellites, a short teal stroke
  * for land), arrival ripples, bubble pop bursts, and "+N COMPUTE" floats.
  */
-import { useReducedMotion } from 'framer-motion';
 import { useEffect, useRef } from 'react';
 
 import { useGameStore } from '../../store/gameStore';
@@ -12,6 +11,7 @@ import { bubblePoint } from './bubblePosition';
 import { MAP_COLORS } from './colors';
 import { getMapLayout, type Point } from './layout';
 import { toScreen, useMapProjector, type MapTransform } from './mapProjector';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 
 type ArcKind = 'land' | 'cable' | 'satellite' | 'launch';
 type EffectKind = ArcKind | 'pop';
@@ -255,7 +255,7 @@ export function EffectsCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const effects = useRef<Effect[]>([]);
   const frame = useRef(0);
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = useReduceMotion();
 
   useEffect(() => {
     const canvas = canvasRef.current;

@@ -1,0 +1,279 @@
+/*
+ * Section 14.3: the five Decay Stages. Stage 1 ("Launch") is tokens.css. Each later
+ * stage overrides the same variables on <html data-stage="n">, so every component
+ * restyles itself. The palette and shapes slide from cozy, to clinical, to dead.
+ * Every stage keeps body text at 4.5:1 or better.
+ */
+
+/* ---------- Stage 2: Scale. Sleeker, cooler, 8px corners. ---------- */
+
+html[data-stage='2'] {
+  --paper: #eef0ec;
+  --paper-shade: #dfe4e0;
+  --land: #c8c9bf;
+  --ocean: #d6dfdd;
+  --surface-raised: #f8faf8;
+  --border: rgba(23, 31, 33, 0.16);
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 10px;
+
+  --shadow-sm: 0 1px 2px rgba(20, 30, 32, 0.1);
+  --shadow: 0 2px 8px rgba(20, 30, 32, 0.1), 0 8px 20px rgba(20, 30, 32, 0.06);
+  --shadow-lg: 0 8px 24px rgba(20, 30, 32, 0.14), 0 24px 48px rgba(20, 30, 32, 0.1);
+
+  --ease-friendly: cubic-bezier(0.3, 1.25, 0.6, 1);
+}
+
+/* ---------- Stage 3: Optimization. Clinical white and steel, hairlines, grotesk. ---------- */
+
+html[data-stage='3'] {
+  --paper: #f3f4f5;
+  --paper-shade: #e3e6e9;
+  --ink: #14171a;
+  --ink-rgb: 20, 23, 26;
+  --ink-soft: #4b525a;
+  --land: #c3c6c8;
+  --ocean: #e4e8ea;
+  --surface-raised: #ffffff;
+  --border: rgba(20, 23, 26, 0.22);
+  --brand-ink: #06605c;
+
+  --font-ui: var(--font-grotesk);
+  --font-numbers: var(--font-mono);
+
+  --radius-sm: 2px;
+  --radius: 3px;
+  --radius-lg: 4px;
+  --radius-pill: 3px;
+
+  --shadow-sm: none;
+  --shadow: 0 0 0 1px rgba(20, 23, 26, 0.12);
+  --shadow-lg: 0 0 0 1px rgba(20, 23, 26, 0.16), 0 12px 32px rgba(20, 23, 26, 0.12);
+
+  --ease-friendly: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration: 160ms;
+}
+
+/* ---------- Stage 4: Correction. Inverted to ink-black with oxblood and teal. ---------- */
+
+html[data-stage='4'] {
+  --paper: #121115;
+  --paper-shade: #1d1c22;
+  --ink: #ebe6dc;
+  --ink-rgb: 235, 230, 220;
+  --ink-soft: #b3ada4;
+  --land: #3b3940;
+  --ocean: #0b0b0e;
+  --teal: #16b8b0;
+  --teal-deep: #0e8c86;
+  --oxblood: #a02a3e;
+  --signal: #ff6a33;
+  --butter: #f2c14e;
+  --violet: #9a78ff;
+
+  --bg: var(--paper);
+  --surface: var(--paper-shade);
+  --surface-raised: #26252c;
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --border: rgba(235, 230, 220, 0.18);
+  --brand: var(--teal);
+  --brand-text: var(--teal);
+  --brand-strong: #0e8c86;
+  --brand-strong-hover: #12a39c;
+  --brand-ink: #3fd2ca;
+  --on-brand: #ffffff;
+  --focus-ring: var(--teal);
+
+  --font-ui: var(--font-mono);
+  --font-grotesk: var(--font-mono);
+  --font-numbers: var(--font-mono);
+
+  --radius-sm: 0;
+  --radius: 0;
+  --radius-lg: 0;
+  --radius-pill: 0;
+
+  --shadow-sm: none;
+  --shadow: 0 0 0 1px rgba(235, 230, 220, 0.14);
+  --shadow-lg: 0 0 0 1px rgba(235, 230, 220, 0.2), 0 16px 40px rgba(0, 0, 0, 0.6);
+
+  --ease-friendly: linear;
+  --ease-out: linear;
+  --duration-fast: 80ms;
+  --duration: 120ms;
+
+  color-scheme: dark;
+}
+
+/* ---------- Stage 5: Silence. Near-monochrome. Only teal remains. ---------- */
+
+html[data-stage='5'] {
+  --paper: #0a0a0b;
+  --paper-shade: #151517;
+  --ink: #d4d4d4;
+  --ink-rgb: 212, 212, 212;
+  --ink-soft: #9a9a9a;
+  --land: #262628;
+  --ocean: #050506;
+  --teal: #16b8b0;
+  --teal-deep: #0e8c86;
+  --oxblood: #4a4a4c;
+  --signal: #c8c8c8;
+  --butter: #e0e0e0;
+  --violet: #a6a6a6;
+
+  --bg: var(--paper);
+  --surface: var(--paper-shade);
+  --surface-raised: #1b1b1d;
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --border: rgba(212, 212, 212, 0.12);
+  --brand: var(--teal);
+  --brand-text: var(--teal);
+  --brand-strong: #0e8c86;
+  --brand-strong-hover: #12a39c;
+  --brand-ink: #3fd2ca;
+  --on-brand: #ffffff;
+  --focus-ring: var(--teal);
+
+  --font-ui: var(--font-mono);
+  --font-grotesk: var(--font-mono);
+  --font-numbers: var(--font-mono);
+
+  --radius-sm: 0;
+  --radius: 0;
+  --radius-lg: 0;
+  --radius-pill: 0;
+
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-lg: 0 0 0 1px rgba(212, 212, 212, 0.1);
+
+  --ease-friendly: linear;
+  --ease-out: linear;
+  --duration-fast: 80ms;
+  --duration: 120ms;
+
+  color-scheme: dark;
+}
+
+/* Late stages say less: emoji and the friendly greeting go first. */
+html[data-stage='3'] .stage-emoji,
+html[data-stage='4'] .stage-emoji,
+html[data-stage='5'] .stage-emoji {
+  display: none;
+}
+
+/* Hard-coded light surfaces from earlier milestones, darkened for stages 4 and 5. */
+html[data-stage='4'] .choice-card.is-selected,
+html[data-stage='5'] .choice-card.is-selected,
+html[data-stage='4'] .mod-option,
+html[data-stage='5'] .mod-option {
+  background: var(--surface-raised);
+}
+
+html[data-stage='4'] .news-ticker,
+html[data-stage='5'] .news-ticker {
+  background: #000;
+  color: var(--ink);
+  border-top: 1px solid var(--border);
+}
+
+html[data-stage='5'] .news-ticker-tag {
+  background: var(--ink-soft);
+}
+
+html[data-stage='4'] .bubble-core,
+html[data-stage='5'] .bubble-core {
+  color: #1d1c21;
+  border-color: #000;
+}
+
+html[data-stage='4'] .bubble.is-leak .bubble-core,
+html[data-stage='5'] .bubble.is-leak .bubble-core {
+  color: #fff;
+}
+
+html[data-stage='4'] .breaking-card,
+html[data-stage='5'] .breaking-card {
+  border-top-color: var(--oxblood);
+}
+
+html[data-stage='4'] .game-over-curtain,
+html[data-stage='5'] .game-over-curtain {
+  background: rgba(0, 0, 0, 0.86);
+}
+
+/* ---------- "Update installing…" between stages ---------- */
+
+/* The match keeps running underneath, so the card never takes a click. */
+.stage-update {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  animation: fade-in 200ms ease-out;
+}
+
+.stage-update-card {
+  width: min(420px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-ui);
+}
+
+.stage-update-title {
+  font-weight: 800;
+}
+
+.stage-update-version {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.stage-update-bar {
+  position: relative;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.stage-update-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: var(--brand);
+  transform-origin: left center;
+  animation: stage-update-fill var(--stage-update-ms, 2600ms) steps(24, end) forwards;
+}
+
+.stage-update-notes {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+@keyframes stage-update-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

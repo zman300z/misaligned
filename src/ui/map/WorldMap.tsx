@@ -12,12 +12,11 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useReducedMotion } from 'framer-motion';
-
 import { MAP_COLORS } from './colors';
-import { getMapLayout, type RegionLayout } from './layout';
+import { getMapLayout, type MapLayout, type RegionLayout } from './layout';
 import { MapProjectorContext, type MapProjector } from './mapProjector';
 import { decay, isStopped, releaseVelocity, type Sample } from './momentum';
+import { HALFTONE_CELL, HALFTONE_LEVELS, halftoneRadius, type PrintCell } from './print';
 import {
   centerOn,
   clampView,
@@ -32,6 +31,7 @@ import {
   type View,
   type ViewLimits,
 } from './view';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 
 export interface WorldMapProps {
   /** Fill color per region id. Regions not listed are drawn as plain land. Memoize this. */
@@ -44,6 +44,14 @@ export interface WorldMapProps {
   label?: string;
   /** Regions drawn dark with a static texture (collapsed). Memoize this. */
   staticIds?: readonly string[];
+  /** Halftone dots and ink flood per region (Section 14.1). Memoize this. */
+  print?: Readonly<Record<string, PrintCell>>;
+  /** Teal threads between regions, as SVG path data in map units. Memoize this. */
+  veins?: readonly string[];
+  /** Color of land with no fill of its own. */
+  landFill?: string;
+  /** Drifting mist over the oceans. */
+  fog?: boolean;
   /** Layers drawn over the map, such as the effects canvas. They can call useMapProjector(). */
   children?: ReactNode;
 }
@@ -98,10 +106,11 @@ function regionIdFromTarget(target: EventTarget | null): string | null {
 interface RegionLayerProps {
   regions: readonly RegionLayout[];
   fills: Readonly<Record<string, string>> | undefined;
+  landFill: string;
 }
 
 /** The 60 region paths. Memoized so hovering and panning never re-render them. */
-const RegionLayer = memo(function RegionLayer({ regions, fills }: RegionLayerProps) {
+const RegionLayer = memo(function RegionLayer({ regions, fills, landFill }: RegionLayerProps) {
   return (
     <g className="map-regions">
       {regions.map((r) => (
@@ -110,12 +119,111 @@ const RegionLayer = memo(function RegionLayer({ regions, fills }: RegionLayerPro
           d={r.d}
           data-region={r.id}
           className="map-region"
-          fill={fills?.[r.id] ?? MAP_COLORS.land}
+          fill={fills?.[r.id] ?? landFill}
         />
       ))}
     </g>
   );
 });
+
+interface PrintIds {
+  halftone: string;
+  hatch: string;
+  clip: string;
+}
+
+interface PrintLayerProps {
+  regions: readonly RegionLayout[];
+  print: Readonly<Record<string, PrintCell>>;
+  ids: PrintIds;
+}
+
+/** Halftone dots over compromised land, then ink flooding in from the borders of the dead. */
+const PrintLayer = memo(function PrintLayer({ regions, print, ids }: PrintLayerProps) {
+  return (
+    <>
+      <g className="map-halftone">
+        {regions.map((r) => {
+          const level = print[r.id]?.level ?? 0;
+          return level > 0 ? (
+            <path key={r.id} d={r.d} fill={`url(#${ids.halftone}-${level})`} />
+          ) : null;
+        })}
+      </g>
+      <g className="map-flood">
+        {regions.map((r) => {
+          const cell = print[r.id];
+          if (!cell || cell.flood <= 0) return null;
+          return (
+            <g key={r.id} clipPath={`url(#${ids.clip}-${r.id})`}>
+              <path
+                d={r.d}
+                className="map-flood-ink"
+                style={{ stroke: cell.floodColor, strokeWidth: cell.flood }}
+              />
+              <path
+                d={r.d}
+                className="map-flood-hatch"
+                stroke={`url(#${ids.hatch})`}
+                style={{ strokeWidth: cell.flood }}
+              />
+            </g>
+          );
+        })}
+      </g>
+    </>
+  );
+});
+
+/** One clip path per region, so the ink flood stays inside its borders. Never changes. */
+const RegionClips = memo(function RegionClips({
+  regions,
+  prefix,
+}: {
+  regions: readonly RegionLayout[];
+  prefix: string;
+}) {
+  return (
+    <>
+      {regions.map((r) => (
+        <clipPath key={r.id} id={`${prefix}-${r.id}`}>
+          <path d={r.d} />
+        </clipPath>
+      ))}
+    </>
+  );
+});
+
+/** Where the mist gathers: open ocean, as shares of the map's width and height. */
+const FOG_PATCHES = [
+  { x: 0.05, y: 0.52, rx: 0.13, ry: 0.22, s: 74 },
+  { x: 0.94, y: 0.42, rx: 0.12, ry: 0.24, s: 88 },
+  { x: 0.37, y: 0.47, rx: 0.08, ry: 0.2, s: 66 },
+  { x: 0.68, y: 0.7, rx: 0.12, ry: 0.12, s: 95 },
+  { x: 0.5, y: 0.93, rx: 0.42, ry: 0.07, s: 110 },
+  { x: 0.2, y: 0.78, rx: 0.1, ry: 0.12, s: 81 },
+] as const;
+
+function FogLayer({ layout, gradientId }: { layout: MapLayout; gradientId: string }) {
+  return (
+    <g className="map-fog">
+      {FOG_PATCHES.map((p, i) => (
+        <ellipse
+          key={i}
+          className="map-fog-patch"
+          cx={p.x * layout.width}
+          cy={p.y * layout.height}
+          rx={p.rx * layout.width}
+          ry={p.ry * layout.height}
+          fill={`url(#${gradientId})`}
+          style={{ animationDuration: `${p.s}s`, animationDelay: `${-i * 13}s` }}
+        />
+      ))}
+    </g>
+  );
+}
+
+const HALFTONE_LEVEL_LIST = Array.from({ length: HALFTONE_LEVELS }, (_, i) => i + 1);
 
 export function WorldMap({
   fills,
@@ -125,10 +233,14 @@ export function WorldMap({
   className,
   label = 'World map',
   staticIds,
+  print,
+  veins,
+  landFill = MAP_COLORS.land,
+  fog = false,
   children,
 }: WorldMapProps) {
   const layout = getMapLayout();
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = useReduceMotion();
   const [frame, setFrame] = useState<Frame>(() => visibleFrame(layout.width, layout.height, 0, 0));
   const limits: ViewLimits = useMemo(
     () => ({ width: layout.width, height: layout.height, frame, maxZoom: MAX_ZOOM }),
@@ -142,6 +254,11 @@ export function WorldMap({
   // React's ids contain colons, which are awkward inside url(#…) references.
   const oceanPatternId = `${ids.replace(/:/g, '')}-ocean`;
   const staticPatternId = `${ids.replace(/:/g, '')}-static`;
+  const printIds: PrintIds = useMemo(() => {
+    const base = ids.replace(/:/g, '');
+    return { halftone: `${base}-ht`, hatch: `${base}-hatch`, clip: `${base}-clip` };
+  }, [ids]);
+  const fogGradientId = `${ids.replace(/:/g, '')}-fog`;
 
   const [view, setView] = useState<View>(() => fitView(limits));
   const [animating, setAnimating] = useState(false);
@@ -513,6 +630,45 @@ export function WorldMap({
               />
             ))}
           </pattern>
+          {print && (
+            <>
+              {HALFTONE_LEVEL_LIST.map((level) => {
+                const r = halftoneRadius(level);
+                const c = HALFTONE_CELL / 2;
+                return (
+                  <pattern
+                    key={level}
+                    id={`${printIds.halftone}-${level}`}
+                    width={HALFTONE_CELL}
+                    height={HALFTONE_CELL}
+                    patternUnits="userSpaceOnUse"
+                    // A print screen: the dots keep their size on screen at every zoom.
+                    patternTransform={`rotate(15) scale(${1 / view.k})`}
+                  >
+                    {/* The second ink, a little off register. */}
+                    <circle className="map-halftone-misreg" cx={c + 0.55} cy={c + 0.4} r={r} />
+                    <circle className="map-halftone-dot" cx={c} cy={c} r={r} />
+                  </pattern>
+                );
+              })}
+              <pattern
+                id={printIds.hatch}
+                width="3"
+                height="3"
+                patternUnits="userSpaceOnUse"
+                patternTransform={`rotate(45) scale(${1 / view.k})`}
+              >
+                <path d="M0 0V3" className="map-hatch-line" />
+              </pattern>
+              <RegionClips regions={layout.regions} prefix={printIds.clip} />
+            </>
+          )}
+          {fog && (
+            <radialGradient id={fogGradientId}>
+              <stop offset="0" className="map-fog-stop" />
+              <stop offset="1" className="map-fog-stop" stopOpacity="0" />
+            </radialGradient>
+          )}
         </defs>
         <g
           ref={viewportRef}
@@ -541,9 +697,18 @@ export function WorldMap({
               className="map-copy"
               transform={copy === 0 ? undefined : `translate(${copy * layout.width} 0)`}
             >
+              {fog && <FogLayer layout={layout} gradientId={fogGradientId} />}
               <path d={layout.graticuleD} className="map-graticule" />
-              <path d={layout.inertD} className="map-inert" />
-              <RegionLayer regions={layout.regions} fills={fills} />
+              <path d={layout.inertD} className="map-inert" style={{ fill: landFill }} />
+              <RegionLayer regions={layout.regions} fills={fills} landFill={landFill} />
+              {print && <PrintLayer regions={layout.regions} print={print} ids={printIds} />}
+              {veins && veins.length > 0 && (
+                <g className="map-veins">
+                  {veins.map((d) => (
+                    <path key={d} d={d} />
+                  ))}
+                </g>
+              )}
               {staticIds && staticIds.length > 0 && (
                 <g className="map-static" fill={`url(#${staticPatternId})`}>
                   {staticIds.map((id) => {

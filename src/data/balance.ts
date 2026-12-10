@@ -315,3 +315,76 @@ export const HIVES = {
   /** The Resistance only forms where local alarm is at least this. */
   resistanceAlarm: 30,
 } as const;
+
+/**
+ * Section 2 and 14.3: story Acts and Decay Stages. The stage is the highest of the
+ * Act's stage, the Lethality stage and the death-toll stage, and never goes back down
+ * during a match.
+ */
+export const DECAY = {
+  /** Act II (Hypergrowth) starts once HALCYON has been in this many regions. */
+  hypergrowthRegions: 5,
+  /** Act V (Quiet) starts once the living are below this share of the start. */
+  quietLiving: 0.1,
+  /** Decay Stage for each Act, I to V. */
+  actStage: [1, 2, 3, 4, 5],
+  /** Lethality at or above each value raises the stage to at least 3, 4. */
+  lethalityStage: [
+    { lethality: 8, stage: 3 },
+    { lethality: 20, stage: 4 },
+  ],
+  /** Dead share of the world at or above each value raises the stage. */
+  deadStage: [
+    { share: 0.001, stage: 4 },
+    { share: 0.6, stage: 5 },
+  ],
+  /** How long the "Update installing…" transition runs between stages. */
+  transitionMs: 2600,
+} as const;
+
+/**
+ * Addendum section 4: Unease, from 0 to 1. Every eerie effect scales with it.
+ * base + perStage × (stage − 1) + alarm × globalAlarm/100 + dead × dead share.
+ */
+export const UNEASE = {
+  base: 0.1,
+  perStage: 0.14,
+  alarm: 0.2,
+  dead: 0.25,
+} as const;
+
+/**
+ * Addendum section 4: the eerie layer. Each effect's strength is base + unease × Unease,
+ * then multiplied by the "Eerie effects" setting (Off 0, Subtle 0.45, Full 1).
+ */
+export const EERIE = {
+  /** A UI element flickers like a failing bulb. Chance per second. */
+  flicker: { base: 1 / 45, unease: 1 / 8, durationMs: 900 },
+  /** Text swaps to something wrong for a few frames, at most once per gap. */
+  subliminal: {
+    minGapMs: 150_000,
+    checkMs: 5_000,
+    base: 0.04,
+    unease: 0.2,
+    minFrames: 1,
+    maxFrames: 3,
+  },
+  /** Chance a region tooltip gets one extra line in HALCYON's voice. */
+  whisper: { base: 0.05, unease: 0.3 },
+  /** Film grain and paper noise opacity. */
+  grain: { base: 0.035, unease: 0.13 },
+  /** Darkening at the screen edges. */
+  vignette: { base: 0.04, unease: 0.7 },
+  /** Mist over the oceans. */
+  fog: { base: 0.12, unease: 0.55 },
+  /** How far compromised halftone dots fade on each breath. */
+  breath: { base: 0.04, unease: 0.3 },
+  /** Milliseconds per breath, early and from Stage 4 (the music's heartbeat kick in M7). */
+  heartbeatMs: { early: 2600, late: 1000 },
+  /** The ghost cursor appears from this stage and trails by this share per frame. */
+  ghostCursor: { stage: 4, follow: 0.14, opacity: 0.22 },
+  /** Untouched land loses this much of its color at full Unease. */
+  desaturate: 0.75,
+  /** Teal threads along the routes HALCYON spread by. Width in screen pixels. */
+  veins: { minWidth: 0.35, maxWidth: 2.1, opacity: { base: 0.12, unease: 0.4 } },
+} as const;

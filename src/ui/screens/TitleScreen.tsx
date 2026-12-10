@@ -1,8 +1,10 @@
-import { useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 
 import { hasAutosave } from '../../store/persistence';
 import { useUiStore } from '../../store/uiStore';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import { BrightpathLogo } from '../art/BrightpathLogo';
+import { HalcyonWordmark } from '../art/HalcyonWordmark';
 
 const TITLE = 'MISALIGNED';
 const GLITCH_EVERY_MS = 3400;
@@ -11,7 +13,7 @@ const GLITCH_FOR_MS = 160;
 export function TitleScreen() {
   const go = useUiStore((s) => s.go);
   const openProfile = useUiStore((s) => s.openProfile);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotion();
   const [glitchIndex, setGlitchIndex] = useState<number | null>(null);
   const [canContinue] = useState(hasAutosave);
 
@@ -32,6 +34,7 @@ export function TitleScreen() {
   return (
     <div className="title-screen dotted-ocean">
       <div className="title-card">
+        <BrightpathLogo stage={1} size={36} withName className="title-company" />
         <h1 className="title-wordmark" aria-label={TITLE}>
           {TITLE.split('').map((letter, i) => (
             <span
@@ -44,6 +47,9 @@ export function TitleScreen() {
           ))}
         </h1>
         <p className="title-subtitle">It was supposed to help.</p>
+        <p className="title-product">
+          <HalcyonWordmark size={13} /> <span aria-hidden="true">·</span> Here for you. Always.
+        </p>
 
         <nav className="title-menu" aria-label="Main menu">
           {canContinue && (

@@ -1,6 +1,6 @@
 /*
  * Design tokens: Stage 1 ("Launch") of the Halcyon Console.
- * Decay Stages 2 to 5 override these variables in stages.css (added in M6),
+ * Decay Stages 2 to 5 override these variables in stages.css,
  * so every component restyles itself when the stage changes.
  */
 :root {
@@ -9,12 +9,16 @@
   --paper-shade: #e7e0d3;
   --ink: #1d1c21;
   --ink-soft: #4a4750;
+  /* Ink as r, g, b for translucent lines: rgba(var(--ink-rgb), 0.3). */
+  --ink-rgb: 29, 28, 33;
   --land: #cfc6b6;
   --teal: #0e9f9a;
   --teal-deep: #0a7672;
   --oxblood: #6e1423;
   --signal: #ff5a1f;
   --butter: #f2c14e;
+  /* Text on butter stays dark in every stage, even when --ink turns light. */
+  --on-butter: #1d1c21;
   --violet: #7b4dff;
   --ocean: #dce3dd;
 
@@ -24,7 +28,7 @@
   --surface-raised: #fbf8f2;
   --text: var(--ink);
   --text-muted: var(--ink-soft);
-  --border: rgba(29, 28, 33, 0.14);
+  --border: rgba(var(--ink-rgb), 0.14);
   --brand: var(--teal);
   --brand-text: var(--teal-deep);
   /* Filled brand surfaces that carry white text: teal-deep is 5.5:1 with white; plain teal is only 3.3:1. */
@@ -33,6 +37,8 @@
   /* Teal for text on shaded panels: 6.0:1 on paper shade (teal-deep is only 4.1:1 there). */
   --brand-ink: #075c59;
   --on-brand: #ffffff;
+  /* Text on oxblood, signal and dark scrims: stays light in every stage. */
+  --on-dark: #f3eee5;
   --danger: var(--signal);
   --compute: var(--butter);
   --leak: var(--violet);

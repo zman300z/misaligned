@@ -242,7 +242,7 @@
 }
 
 .speed-button:hover {
-  background: rgba(29, 28, 33, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
 }
 
 .speed-button[aria-pressed='true'] {
@@ -287,10 +287,8 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .game-compute-value {
-    animation: none;
-  }
+html[data-reduce-motion] .game-compute-value {
+  animation: none;
 }
 
 .game-compute-label {
@@ -328,7 +326,7 @@
   height: 12px;
   border-radius: var(--radius-pill);
   overflow: hidden;
-  border: 1px solid rgba(29, 28, 33, 0.35);
+  border: 1px solid rgba(var(--ink-rgb), 0.35);
   background: var(--land);
 }
 
@@ -384,7 +382,7 @@
   width: 10px;
   height: 10px;
   border-radius: 3px;
-  border: 1px solid rgba(29, 28, 33, 0.35);
+  border: 1px solid rgba(var(--ink-rgb), 0.35);
 }
 
 .population-item.is-unaffected .population-swatch {
@@ -455,14 +453,14 @@
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   background: rgba(29, 28, 33, 0.85);
-  color: var(--paper);
+  color: var(--on-dark);
   font-size: var(--text-xs);
 }
 
 .dev-strip .btn {
   min-height: 28px;
   padding: 0 var(--space-3);
-  color: var(--paper);
+  color: #f3eee5;
 }
 
 /* ---------- Tabs ---------- */
@@ -532,4 +530,65 @@
   display: block;
   font-size: var(--text-sm);
   color: var(--text-muted);
+}
+
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.setting-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.setting-choice legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+.setting-segments {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.setting-segment {
+  position: relative;
+  min-width: 76px;
+  padding: 6px var(--space-4);
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition:
+    background var(--duration) var(--ease-out),
+    color var(--duration) var(--ease-out);
+}
+
+.setting-segment input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.setting-segment.is-selected {
+  background: var(--brand-strong);
+  color: var(--on-dark);
+}
+
+.setting-segment:has(input:focus-visible) {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }

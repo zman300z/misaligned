@@ -19,6 +19,8 @@ import { useUiStore, type ProfileTab } from '../../store/uiStore';
 import { ScreenShell } from '../components/ScreenShell';
 import { Glyph } from '../evolution/icons';
 import { formatInteger } from '../format';
+import { AchievementBadge } from '../art/AchievementBadge';
+import { ArchetypeEmblem } from '../art/ArchetypeEmblem';
 
 const TABS: { id: ProfileTab; label: string; lede: string }[] = [
   {
@@ -55,6 +57,7 @@ function Unlocks({ profile }: { profile: Profile }) {
             const won = profile.archetypesWon.includes(a.id);
             return (
               <li key={a.id} className={open ? 'profile-card' : 'profile-card is-locked'}>
+                <ArchetypeEmblem id={a.id} size={36} />
                 <p className="profile-card-name">
                   {!open && <Glyph name="lock" size={14} />} {a.name}
                   {won && <span className="profile-badge">Won</span>}
@@ -114,9 +117,7 @@ function Unlocks({ profile }: { profile: Profile }) {
             const secret = a.hidden && !got;
             return (
               <li key={a.id} className={got ? 'achievement is-earned' : 'achievement'}>
-                <span className="achievement-icon" aria-hidden="true">
-                  <Glyph name={got ? 'sparkle' : 'lock'} size={16} />
-                </span>
+                <AchievementBadge id={a.id} earned={got} secret={secret} size={40} />
                 <span>
                   <span className="achievement-name">{secret ? '???' : a.name}</span>
                   <span className="achievement-desc">

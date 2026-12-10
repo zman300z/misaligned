@@ -13,6 +13,10 @@ import { useGameStore } from '../../store/gameStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useToastStore, type Toast } from '../../store/toastStore';
 import { useUiStore } from '../../store/uiStore';
+import { EERIE } from '../../data/balance';
+import { EERIE_STRENGTH, useSettingsStore } from '../../store/settingsStore';
+import { useStageStore } from '../../store/stageStore';
+import { EerieLayer } from '../eerie/EerieLayer';
 import { eventEffectLines } from '../content/eventText';
 import { EvolutionPanel } from '../evolution/EvolutionPanel';
 import { Glyph } from '../evolution/icons';
@@ -21,17 +25,19 @@ import { Toasts } from '../hud/Toasts';
 import { TopBar } from '../hud/TopBar';
 import { useGameLoop } from '../hooks/useGameLoop';
 import { useGameShortcuts } from '../hooks/useGameShortcuts';
-import { statusFill } from '../map/colors';
 import { BubbleLayer } from '../map/BubbleLayer';
 import { EffectsCanvas } from '../map/EffectsCanvas';
 import { HiveLayer } from '../map/HiveLayer';
 import { HivePanel } from '../map/HivePanel';
-import { RegionFacts } from '../map/RegionFacts';
-import { RegionLive } from '../map/RegionLive';
+import { getMapLayout } from '../map/layout';
+import { buildPrint, landFill, veinPath } from '../map/print';
+import { RegionCard } from '../map/RegionCard';
 import { ResponseLayer } from '../map/ResponseLayer';
 import { WorldMap } from '../map/WorldMap';
 import { BreakingModal, type BreakingAlert } from '../modals/BreakingModal';
 import { EmergentModal } from '../modals/EmergentModal';
+import { PauseMenu } from '../modals/PauseMenu';
+import { WorldStats } from '../modals/WorldStats';
 import { headlineFor } from '../news/headlines';
 import { OUTCOME_TITLES } from '../end/matchReport';
 
@@ -39,9 +45,7 @@ import { OUTCOME_TITLES } from '../end/matchReport';
 const GAME_OVER_BEAT_MS = 2200;
 
 function renderTooltip(regionId: string) {
-  const region = REGION_BY_ID[regionId];
-  if (!region) return null;
-  return <RegionFacts region={region} compact live={<RegionLive regionId={regionId} compact />} />;
+  return <RegionCard regionId={regionId} compact />;
 }
 
 function DevStrip() {
@@ -93,6 +97,34 @@ function DevStrip() {
         onClick={() => dispatch({ type: 'adjustKillSwitch', amount: 0.25 })}
       >
         Kill Switch +25%
+      </button>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={() =>
+          // Dev only: kill a share of every region's living people at once, to see the late stages.
+          useGameStore.setState((st) =>
+            st.game
+              ? {
+                  game: {
+                    ...st.game,
+                    countries: st.game.countries.map((c) => {
+                      const u = Math.floor(c.unaffected * 0.35);
+                      const k = Math.floor(c.compromised * 0.35);
+                      return {
+                        ...c,
+                        unaffected: c.unaffected - u,
+                        compromised: c.compromised - k,
+                        eliminated: c.eliminated + u + k,
+                      };
+                    }),
+                  },
+                }
+              : {},
+          )
+        }
+      >
+        Cull 35%
       </button>
     </div>
   );
@@ -161,6 +193,8 @@ export function GameScreen() {
   const selectedHiveId = useUiStore((s) => s.selectedHiveId);
   const selectHive = useUiStore((s) => s.selectHive);
   const [modelOpen, setModelOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [alerts, setAlerts] = useState<readonly QueuedAlert[]>([]);
   const [emergent, setEmergent] = useState<readonly QueuedEmergent[]>([]);
   const [ending, setEnding] = useState(false);
@@ -173,7 +207,8 @@ export function GameScreen() {
     if (resumeTo.current === null) resumeTo.current = useGameStore.getState().paused;
     useGameStore.getState().setPaused(true);
   }, []);
-  const interrupted = modelOpen || alerts.length > 0 || emergent.length > 0;
+  const interrupted =
+    modelOpen || menuOpen || statsOpen || alerts.length > 0 || emergent.length > 0;
   useEffect(() => {
     if (interrupted || ending || resumeTo.current === null) return;
     setPaused(resumeTo.current);
@@ -268,27 +303,49 @@ export function GameScreen() {
     setModelOpen(true);
   }, [interrupt]);
   const closeModel = useCallback(() => setModelOpen(false), []);
+  const openMenu = useCallback(() => {
+    interrupt();
+    setMenuOpen(true);
+  }, [interrupt]);
+  const openStats = useCallback(() => {
+    interrupt();
+    setMenuOpen(false);
+    setStatsOpen(true);
+  }, [interrupt]);
 
   useGameLoop();
   useGameShortcuts({
-    enabled: !modelOpen && !alert && !emergentNodeId && !ending,
+    enabled: !modelOpen && !menuOpen && !statsOpen && !alert && !emergentNodeId && !ending,
     onModel: openModel,
+    onMenu: openMenu,
   });
 
   const countries = game?.countries;
-  const fills = useMemo(
-    () =>
-      Object.fromEntries(
-        (countries ?? []).map((c) => [
-          c.id,
-          statusFill({
-            compromised: c.compromised / c.population,
-            eliminated: c.eliminated / c.population,
-          }),
-        ]),
-      ),
-    [countries],
+  const stage = useStageStore((s) => s.stage);
+  const unease = useStageStore((s) => s.unease);
+  const eerie = useSettingsStore((s) => s.eerie);
+  const layout = getMapLayout();
+  const print = useMemo(
+    () => buildPrint(countries ?? [], layout.regionById, stage),
+    [countries, layout, stage],
   );
+  const land = landFill(stage, EERIE.desaturate * unease * EERIE_STRENGTH[eerie]);
+  // Threads along every route HALCYON spread by, keyed as "from>to,from>to".
+  const routesKey = useGameStore((s) =>
+    (s.game?.log ?? [])
+      .flatMap((e) => (e.type === 'regionReached' && e.fromId ? [`${e.fromId}>${e.regionId}`] : []))
+      .join(','),
+  );
+  const veins = useMemo(() => {
+    const paths: string[] = [];
+    for (const pair of routesKey ? routesKey.split(',') : []) {
+      const [fromId = '', toId = ''] = pair.split('>');
+      const from = layout.regionById.get(fromId);
+      const to = layout.regionById.get(toId);
+      if (from && to) paths.push(veinPath(from, to, layout.width));
+    }
+    return paths;
+  }, [routesKey, layout]);
   const totals = useMemo(() => worldTotals(countries ?? []), [countries]);
   const collapsedKey = (countries ?? [])
     .filter((c) => c.collapsedOnDay !== null)
@@ -315,18 +372,15 @@ export function GameScreen() {
 
   return (
     <div className="game-layout">
-      <TopBar
-        game={game}
-        onMenu={() => {
-          setPaused(true);
-          go('title');
-        }}
-      />
+      <TopBar game={game} onMenu={openMenu} onStats={openStats} />
 
       <main className="game-map">
         <WorldMap
           className="game-world-map"
-          fills={fills}
+          print={print}
+          veins={eerie === 'off' ? undefined : veins}
+          landFill={land}
+          fog={eerie !== 'off'}
           selectedId={selectedRegionId}
           onSelect={selectRegion}
           renderTooltip={renderTooltip}
@@ -358,7 +412,7 @@ export function GameScreen() {
         {hive && <HivePanel game={game} hive={hive} onClose={() => selectHive(null)} />}
         {selected && (
           <aside className="game-selection card" aria-label={`${selected.name} details`}>
-            <RegionFacts region={selected} live={<RegionLive regionId={selected.id} />} />
+            <RegionCard regionId={selected.id} />
             <button type="button" className="btn btn-ghost" onClick={() => selectRegion(null)}>
               Close
             </button>
@@ -367,9 +421,30 @@ export function GameScreen() {
       </main>
 
       <BottomBar game={game} totals={totals} />
+      <EerieLayer />
 
       {import.meta.env.DEV && !modelOpen && !alert && !emergentNodeId && <DevStrip />}
       {modelOpen && <EvolutionPanel onClose={closeModel} />}
+      {menuOpen && !ending && (
+        <PauseMenu
+          game={game}
+          onResume={() => setMenuOpen(false)}
+          onStats={openStats}
+          onHelp={() => {
+            setMenuOpen(false);
+            setPaused(true);
+            resumeTo.current = null;
+            go('howToPlay');
+          }}
+          onQuit={() => {
+            setMenuOpen(false);
+            setPaused(true);
+            resumeTo.current = null;
+            go('title');
+          }}
+        />
+      )}
+      {statsOpen && !ending && <WorldStats game={game} onClose={() => setStatsOpen(false)} />}
       {alert && !ending && <BreakingModal alert={alert} game={game} onClose={closeAlert} />}
       {emergentNodeId && !ending && (
         <EmergentModal

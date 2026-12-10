@@ -35,7 +35,7 @@
 }
 
 .map-ocean-dot {
-  fill: rgba(29, 28, 33, 0.13);
+  fill: rgba(var(--ink-rgb), 0.13);
 }
 
 .map-ocean-texture {
@@ -44,7 +44,7 @@
 
 .map-graticule {
   fill: none;
-  stroke: rgba(29, 28, 33, 0.09);
+  stroke: rgba(var(--ink-rgb), 0.09);
   stroke-width: 0.6px;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
@@ -52,14 +52,14 @@
 
 .map-inert {
   fill: var(--land);
-  stroke: rgba(29, 28, 33, 0.35);
+  stroke: rgba(var(--ink-rgb), 0.35);
   stroke-width: 0.5px;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
 
 .map-region {
-  stroke: rgba(29, 28, 33, 0.55);
+  stroke: rgba(var(--ink-rgb), 0.55);
   stroke-width: 0.75px;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -69,7 +69,7 @@
 
 .map-interior-borders {
   fill: none;
-  stroke: rgba(29, 28, 33, 0.28);
+  stroke: rgba(var(--ink-rgb), 0.28);
   stroke-width: 0.5px;
   stroke-dasharray: 1.5 2;
   vector-effect: non-scaling-stroke;
@@ -301,4 +301,94 @@
 
 .region-live-eliminated {
   color: var(--oxblood);
+}
+
+/* ---------- Print layer (Section 14.1) ---------- */
+
+.map-halftone,
+.map-flood,
+.map-veins,
+.map-fog {
+  pointer-events: none;
+}
+
+.map-halftone-dot {
+  fill: var(--teal);
+}
+
+/* The second ink of a riso print, slightly off register. */
+.map-halftone-misreg {
+  fill: var(--teal-deep);
+  opacity: 0.45;
+}
+
+/* Breathing dots (addendum section 4): every compromised region pulses together. */
+.map-halftone {
+  animation: map-breathe var(--heartbeat, 2600ms) steps(10, jump-none) infinite;
+}
+
+@keyframes map-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: calc(1 - var(--breath, 0));
+  }
+}
+
+.map-flood-ink,
+.map-flood-hatch {
+  fill: none;
+  stroke-linejoin: round;
+  /* The ink bleeds inward as more of the region dies. */
+  transition: stroke-width 1.6s var(--ease-out);
+}
+
+.map-hatch-line {
+  stroke: var(--paper);
+  stroke-width: 0.8;
+  opacity: 0.3;
+}
+
+.map-veins path {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: var(--vein-width, 0.5px);
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  opacity: var(--vein-opacity, 0.15);
+}
+
+.map-fog {
+  opacity: var(--fog-opacity, 0);
+}
+
+.map-fog-stop {
+  stop-color: var(--fog-color, #ffffff);
+}
+
+.map-fog-patch {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fog-drift 80s ease-in-out infinite alternate;
+}
+
+@keyframes fog-drift {
+  from {
+    transform: translate(-6%, 2%) scale(1);
+  }
+  to {
+    transform: translate(6%, -3%) scale(1.12);
+  }
+}
+
+html[data-reduce-motion] .map-halftone,
+html[data-reduce-motion] .map-fog-patch {
+  animation: none;
+}
+
+html[data-reduce-motion] .map-flood-ink,
+html[data-reduce-motion] .map-flood-hatch {
+  transition: none;
 }

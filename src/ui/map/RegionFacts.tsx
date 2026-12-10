@@ -16,6 +16,10 @@ interface RegionFactsProps {
   live?: ReactNode;
   /** Tooltip size: hides the network details. */
   compact?: boolean;
+  /** Shown instead of the region's name (the eerie layer's glitches). */
+  name?: string;
+  /** An extra line under the live numbers. */
+  footer?: ReactNode;
 }
 
 function Meter({ value, tone }: { value: number; tone: 'brand' | 'danger' }) {
@@ -26,13 +30,14 @@ function Meter({ value, tone }: { value: number; tone: 'brand' | 'danger' }) {
   );
 }
 
-export function RegionFacts({ region, compact = false, live }: RegionFactsProps) {
+export function RegionFacts({ region, compact = false, live, name, footer }: RegionFactsProps) {
   const members = memberNames(region);
   return (
     <div className={compact ? 'region-facts is-compact' : 'region-facts'}>
-      <h3 className="region-facts-name">{region.name}</h3>
+      <h3 className="region-facts-name">{name ?? region.name}</h3>
       {members.length > 0 && <p className="region-facts-members">Includes {members.join(', ')}</p>}
       {live}
+      {footer}
       <dl className="region-facts-list">
         <div>
           <dt>Population</dt>

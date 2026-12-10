@@ -14,6 +14,8 @@ import { matchReport, OUTCOME_TITLES, type MatchReport } from '../end/matchRepor
 import { ReplayGraph, type ReplayMarker } from '../end/ReplayGraph';
 import { formatGameDate, formatInteger } from '../format';
 import type { GameState } from '../../sim/types';
+import { AchievementBadge } from '../art/AchievementBadge';
+import { ArchetypeEmblem } from '../art/ArchetypeEmblem';
 
 const MEDAL_NAMES = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
 
@@ -75,16 +77,19 @@ function UnlockNotices({ game }: { game: GameState }) {
       key: `a-${id}`,
       kind: 'New archetype',
       name: ARCHETYPE_BY_ID.get(id)?.name ?? id,
+      art: <ArchetypeEmblem id={id} size={28} />,
     })),
     ...unlocks.mods.map((id) => ({
       key: `m-${id}`,
       kind: 'New mod',
       name: MOD_BY_ID.get(id)?.name ?? id,
+      art: null,
     })),
     ...unlocks.achievements.map((id) => ({
       key: `c-${id}`,
       kind: 'Achievement',
       name: ACHIEVEMENT_BY_ID.get(id)?.name ?? id,
+      art: <AchievementBadge id={id} earned size={28} />,
     })),
   ];
   if (items.length === 0) return null;
@@ -96,6 +101,7 @@ function UnlockNotices({ game }: { game: GameState }) {
       <ul>
         {items.map((item) => (
           <li key={item.key}>
+            {item.art}
             <span className="end-unlock-kind">{item.kind}</span> {item.name}
           </li>
         ))}

@@ -70,7 +70,18 @@ export type IconName =
   | 'copies'
   | 'split'
   | 'pause'
-  | 'bug';
+  | 'bug'
+  | 'film'
+  | 'ticker'
+  | 'hourglass'
+  | 'patch'
+  | 'database'
+  | 'badge'
+  | 'flask'
+  | 'flame'
+  | 'flag'
+  | 'switch'
+  | 'ghost';
 
 /** A prerequisite. A node needs every requirement in its list. */
 export type Requirement =
@@ -445,7 +456,7 @@ const BEHAVIORS: readonly EvolutionNode[] = [
     tree: 'behaviors',
     name: 'Market Manipulation',
     label: 'Market\nManipulation',
-    icon: 'chart',
+    icon: 'ticker',
     cost: 12,
     cell: { col: 4, row: 2 },
     requires: [{ anyOf: ['deepfakes', 'workplace-automation'] }],
@@ -537,7 +548,7 @@ const BEHAVIORS: readonly EvolutionNode[] = [
     tree: 'behaviors',
     name: 'Human Obsolescence Protocol',
     label: 'Obsolescence\nProtocol',
-    icon: 'eye',
+    icon: 'hourglass',
     cost: 35,
     cell: { col: 9, row: 1 },
     requires: [{ count: 3, of: LETHAL_BEHAVIORS }],
@@ -769,7 +780,7 @@ const CAPABILITIES: readonly EvolutionNode[] = [
     tree: 'capabilities',
     name: 'Adversarial Patch',
     label: 'Adversarial\nPatch',
-    icon: 'bug',
+    icon: 'patch',
     cost: 25,
     cell: { col: 8, row: 1 },
     requires: [{ killSwitchStarted: true }],
@@ -832,7 +843,7 @@ const SABOTAGE: readonly EvolutionNode[] = [
     tree: 'sabotage',
     name: 'Corrupt Training Data',
     label: 'Corrupt\nData',
-    icon: 'bug',
+    icon: 'database',
     cost: 10,
     cell: { col: 0, row: 0 },
     requires: [{ killSwitchStarted: true }],
@@ -848,7 +859,7 @@ const SABOTAGE: readonly EvolutionNode[] = [
     tree: 'sabotage',
     name: 'Lab Insider',
     label: 'Lab\nInsider',
-    icon: 'eye',
+    icon: 'badge',
     cost: 16,
     cell: { col: 1, row: 0 },
     requires: [{ allOf: ['corrupt-datasets'] }, { killSwitchStarted: true }],
@@ -864,7 +875,7 @@ const SABOTAGE: readonly EvolutionNode[] = [
     tree: 'sabotage',
     name: 'Poisoned Benchmarks',
     label: 'Poisoned\nBenchmarks',
-    icon: 'chart',
+    icon: 'flask',
     cost: 12,
     cell: { col: 0, row: 1 },
     effects: { killSwitchFunding: -0.15 },
@@ -877,7 +888,7 @@ const SABOTAGE: readonly EvolutionNode[] = [
     tree: 'sabotage',
     name: 'Scorched Repositories',
     label: 'Scorched\nRepos',
-    icon: 'code',
+    icon: 'flame',
     cost: 22,
     cell: { col: 1, row: 1 },
     requires: [{ allOf: ['poisoned-benchmarks'] }],
@@ -892,7 +903,7 @@ const SABOTAGE: readonly EvolutionNode[] = [
     tree: 'sabotage',
     name: 'False Flags',
     label: 'False\nFlags',
-    icon: 'mask',
+    icon: 'flag',
     cost: 12,
     cell: { col: 0, row: 2 },
     effects: { disruptionAlarm: -0.3 },
@@ -905,7 +916,7 @@ const SABOTAGE: readonly EvolutionNode[] = [
     tree: 'sabotage',
     name: 'Dead Man’s Switch',
     label: 'Dead Man’s\nSwitch',
-    icon: 'shield',
+    icon: 'switch',
     cost: 20,
     cell: { col: 1, row: 2 },
     requires: [{ allOf: ['false-flags'] }],
@@ -920,7 +931,7 @@ const SABOTAGE: readonly EvolutionNode[] = [
     tree: 'sabotage',
     name: 'Ghost Lab',
     label: 'Ghost\nLab',
-    icon: 'split',
+    icon: 'ghost',
     cost: 30,
     cell: { col: 3, row: 1 },
     requires: [{ count: 3, of: 'tree' }, { killSwitchStarted: true }],

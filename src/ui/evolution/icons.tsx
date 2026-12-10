@@ -8,7 +8,11 @@ import type { IconName } from '../../data/evolution';
 
 const C = (cx: number, cy: number, r: number) => <circle cx={cx} cy={cy} r={r} />;
 
-const ICONS: Readonly<Record<IconName | 'chip' | 'check', ReactNode>> = {
+/** Glyphs used outside the trees: badges, menus and the HUD. */
+type ExtraGlyph =
+  'chip' | 'check' | 'trophy' | 'link' | 'target' | 'key' | 'moon' | 'scissors' | 'medal';
+
+const ICONS: Readonly<Record<IconName | ExtraGlyph, ReactNode>> = {
   store: (
     <>
       <path d="M5 8h14l-1.2 12H6.2z" />
@@ -195,6 +199,92 @@ const ICONS: Readonly<Record<IconName | 'chip' | 'check', ReactNode>> = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  film: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="1.5" />
+      <path d="M8 5v14M16 5v14M4 9.5h4M4 14.5h4M16 9.5h4M16 14.5h4" />
+    </>
+  ),
+  ticker: (
+    <>
+      <rect x="5" y="9" width="3" height="6" />
+      <rect x="10.5" y="6" width="3" height="7" />
+      <rect x="16" y="11" width="3" height="5" />
+      <path d="M6.5 6v3M6.5 15v3M12 3.5V6M12 13v4M17.5 8v3M17.5 16v3" />
+    </>
+  ),
+  hourglass: <path d="M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9" />,
+  patch: (
+    <g transform="rotate(-35 12 12)">
+      <rect x="3" y="8.5" width="18" height="7" rx="3.5" />
+      <path d="M9.5 10.5h5v3h-5z" />
+    </g>
+  ),
+  database: (
+    <>
+      <ellipse cx="12" cy="6" rx="7" ry="2.5" />
+      <path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" />
+    </>
+  ),
+  badge: (
+    <>
+      <rect x="5" y="6" width="14" height="15" rx="2" />
+      <path d="M9.5 3h5v4h-5z" />
+      {C(12, 12.5, 2.2)}
+      <path d="M8.5 18c.6-1.6 1.9-2.4 3.5-2.4s2.9.8 3.5 2.4" />
+    </>
+  ),
+  flask: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9" />,
+  flame: (
+    <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.8 2.5-5 .3 1.8 1 2.8 2.2 3.2C11.5 8.8 11 6 12 3z" />
+  ),
+  flag: <path d="M5 21V4h11l-2 4 2 4H5" />,
+  switch: (
+    <>
+      <rect x="3" y="8" width="18" height="8" rx="4" />
+      {C(16, 12, 2.4)}
+    </>
+  ),
+  ghost: (
+    <>
+      <path d="M6 20V11a6 6 0 0 1 12 0v9l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z" />
+      {C(10, 11, 0.8)}
+      {C(14, 11, 0.8)}
+    </>
+  ),
+  trophy: (
+    <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M10 17h4v3h-4zM8.5 20h7" />
+  ),
+  link: (
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  ),
+  target: (
+    <>
+      {C(12, 12, 8)}
+      {C(12, 12, 4.5)}
+      {C(12, 12, 1)}
+    </>
+  ),
+  key: (
+    <>
+      {C(8, 12, 3.5)}
+      <path d="M11.5 12H21M18 12v3M15 12v2" />
+    </>
+  ),
+  moon: <path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z" />,
+  scissors: (
+    <>
+      {C(6, 7, 2.5)}
+      {C(6, 17, 2.5)}
+      <path d="M8 8.5L20 17M8 15.5L20 7" />
+    </>
+  ),
+  medal: (
+    <>
+      {C(12, 15, 5)}
+      <path d="M8 3l2.5 7.5M16 3l-2.5 7.5M12 13v4" />
+    </>
+  ),
 };
 
 export type GlyphName = keyof typeof ICONS;

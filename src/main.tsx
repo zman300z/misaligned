@@ -9,6 +9,9 @@ import './styles/map.css';
 import './styles/evolution.css';
 import './styles/response.css';
 import './styles/content.css';
+import './styles/brand.css';
+import './styles/eerie.css';
+import './styles/stages.css';
 import { App } from './ui/App';
 
 const container = document.getElementById('root');

@@ -1,0 +1,448 @@
+/* Section 14.5: Brightpath Labs, the HALCYON wordmark and the Console's top bar brand. */
+
+.brightpath-mark {
+  display: block;
+  flex: none;
+}
+
+.brightpath-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.brightpath-logo[data-stage='4'] .brightpath-name,
+.brightpath-logo[data-stage='5'] .brightpath-name {
+  letter-spacing: 0.18em;
+  font-weight: 500;
+}
+
+.halcyon-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.02em;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.halcyon-halo {
+  display: block;
+  margin: 0 0.04em;
+}
+
+.game-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.game-brand-logo {
+  display: inline-flex;
+}
+
+.game-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.game-brand-name {
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.game-greeting {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stage-update-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.archetype-emblem {
+  display: block;
+  flex: none;
+}
+
+.achievement-badge {
+  display: block;
+  flex: none;
+}
+
+@media (max-width: 1180px) {
+  .game-launch {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .game-brand-text {
+    display: none;
+  }
+
+  .game-brand {
+    flex: none;
+  }
+}
+
+.archetype-emblem {
+  color: var(--brand-text);
+}
+
+.archetype-emblem .emblem-fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.is-locked .archetype-emblem {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.achievement-badge-shape {
+  fill: var(--surface);
+  stroke: rgba(var(--ink-rgb), 0.35);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 2.5;
+}
+
+.achievement-badge.is-earned .achievement-badge-shape {
+  stroke: var(--ink);
+  stroke-dasharray: none;
+}
+
+.achievement-badge.is-earned.is-seal .achievement-badge-shape {
+  fill: var(--butter);
+}
+
+.achievement-badge.is-earned.is-shield .achievement-badge-shape {
+  fill: #9fd9d4;
+}
+
+.achievement-badge.is-earned.is-hex .achievement-badge-shape {
+  fill: #e9d2c2;
+}
+
+.achievement-badge.is-earned.is-diamond .achievement-badge-shape {
+  fill: #cbbcff;
+}
+
+.achievement-badge-glyph {
+  color: var(--text-muted);
+}
+
+.achievement-badge.is-earned .achievement-badge-glyph {
+  color: #1d1c21;
+}
+
+.achievement-badge-secret {
+  font: 800 16px var(--font-ui);
+  fill: var(--text-muted);
+}
+
+/* ---------- Top bar actions ---------- */
+
+.game-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.game-stats-button {
+  min-width: 44px;
+  padding: 0 var(--space-3);
+}
+
+/* ---------- Pause menu ---------- */
+
+.pause-overlay {
+  place-items: center;
+}
+
+.pause-card {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-shadow: var(--shadow-lg);
+}
+
+.pause-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.pause-wordmark {
+  color: var(--text-muted);
+}
+
+.pause-title {
+  font-size: var(--text-xl);
+  font-weight: 900;
+}
+
+.pause-tagline {
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--brand-text);
+  font-weight: 700;
+}
+
+.pause-match {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.pause-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.pause-actions .btn-primary,
+.pause-actions .btn-ghost {
+  grid-column: 1 / -1;
+}
+
+.pause-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- World stats ---------- */
+
+.stats-panel {
+  width: min(1040px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-shadow: var(--shadow-lg);
+}
+
+.stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.stats-head h2 {
+  font-size: var(--text-lg);
+  font-weight: 900;
+}
+
+.stats-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--space-3);
+}
+
+.line-chart {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.line-chart figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.line-chart-title {
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.line-chart-value {
+  font-family: var(--font-numbers);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.line-chart svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+}
+
+.line-chart-line {
+  fill: none;
+  stroke: var(--chart-color);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.line-chart-fill {
+  fill: var(--chart-color);
+  opacity: 0.16;
+}
+
+.line-chart.is-brand {
+  --chart-color: var(--teal);
+}
+
+.line-chart.is-danger {
+  --chart-color: var(--oxblood);
+}
+
+.line-chart.is-compute {
+  --chart-color: #b8860b;
+}
+
+.line-chart.is-muted {
+  --chart-color: var(--ink-soft);
+}
+
+html[data-stage='4'] .line-chart.is-compute,
+html[data-stage='5'] .line-chart.is-compute {
+  --chart-color: var(--butter);
+}
+
+.stats-ranks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.stats-rank h3 {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.stats-rank ol {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.stats-rank li {
+  padding: 2px 0;
+}
+
+.stats-rank li span:first-child {
+  display: inline-block;
+  min-width: 60%;
+}
+
+.stats-rank-value {
+  font-family: var(--font-numbers);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-empty {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+/* ---------- Emblems and badges in cards ---------- */
+
+.profile-card .archetype-emblem {
+  margin-bottom: var(--space-1);
+}
+
+.choice-head .archetype-emblem {
+  margin-right: auto;
+  flex-basis: 100%;
+}
+
+.end-unlocks li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.profile-achievements .achievement-badge {
+  margin-right: var(--space-1);
+}
+
+/* ---------- Title screen ---------- */
+
+.title-company {
+  margin-bottom: var(--space-3);
+  color: var(--text-muted);
+}
+
+.title-product {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--brand-text);
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 620px) {
+  .game-topbar {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .game-day {
+    font-size: var(--text-md);
+  }
+
+  .game-calendar {
+    font-size: var(--text-xs);
+  }
+
+  .speed-button {
+    min-width: 38px;
+    min-height: 32px;
+    padding: 0 var(--space-2);
+  }
+
+  .game-compute-label {
+    display: none;
+  }
+
+  .game-compute-value {
+    font-size: var(--text-lg);
+  }
+
+  .game-bottombar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .game-bottombar .game-meter-wide {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}

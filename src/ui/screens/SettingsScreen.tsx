@@ -1,10 +1,10 @@
 import { BUBBLES } from '../../data/balance';
-import { useSettingsStore } from '../../store/settingsStore';
+import { EERIE_LEVELS, useSettingsStore } from '../../store/settingsStore';
 import { ScreenShell } from '../components/ScreenShell';
 
 const SECTIONS = ['Audio', 'Gameplay', 'Display', 'Controls', 'Data'] as const;
 
-function GameplaySettings() {
+export function GameplaySettings() {
   const autoCollect = useSettingsStore((s) => s.autoCollectBubbles);
   const setAutoCollect = useSettingsStore((s) => s.setAutoCollectBubbles);
   return (
@@ -25,6 +25,52 @@ function GameplaySettings() {
   );
 }
 
+export function DisplaySettings() {
+  const eerie = useSettingsStore((s) => s.eerie);
+  const setEerie = useSettingsStore((s) => s.setEerie);
+  const reduceMotion = useSettingsStore((s) => s.reduceMotion);
+  const setReduceMotion = useSettingsStore((s) => s.setReduceMotion);
+  return (
+    <div className="settings-stack">
+      <fieldset className="setting-choice">
+        <legend className="setting-toggle-name">Eerie effects</legend>
+        <div className="setting-segments" role="radiogroup">
+          {EERIE_LEVELS.map((level) => (
+            <label
+              key={level.id}
+              className={eerie === level.id ? 'setting-segment is-selected' : 'setting-segment'}
+            >
+              <input
+                type="radio"
+                name="eerie"
+                checked={eerie === level.id}
+                onChange={() => setEerie(level.id)}
+              />
+              {level.name}
+            </label>
+          ))}
+        </div>
+        <span className="setting-toggle-help">
+          Grain, flicker, fog and things that should not be there. They grow as the match darkens.
+        </span>
+      </fieldset>
+      <label className="setting-toggle">
+        <input
+          type="checkbox"
+          checked={reduceMotion}
+          onChange={(e) => setReduceMotion(e.target.checked)}
+        />
+        <span>
+          <span className="setting-toggle-name">Reduce motion</span>
+          <span className="setting-toggle-help">
+            No flicker, glitch frames, ghost cursor, ink bleed or stage transition animation.
+          </span>
+        </span>
+      </label>
+    </div>
+  );
+}
+
 export function SettingsScreen() {
   return (
     <ScreenShell title="Settings">
@@ -33,6 +79,7 @@ export function SettingsScreen() {
           <section key={section} className="card" aria-label={section}>
             <h2 className="settings-section-title">{section}</h2>
             {section === 'Gameplay' && <GameplaySettings />}
+            {section === 'Display' && <DisplaySettings />}
           </section>
         ))}
       </div>

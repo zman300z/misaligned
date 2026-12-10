@@ -15,13 +15,21 @@ interface ShortcutOptions {
   enabled?: boolean;
   /** M opens the MODEL screen. */
   onModel?: () => void;
+  /** Escape opens the pause menu. */
+  onMenu?: () => void;
 }
 
-/** Space pauses and resumes, 1, 2 and 3 set the speed, M opens MODEL, C collects a bubble. */
-export function useGameShortcuts({ enabled = true, onModel }: ShortcutOptions = {}): void {
+/**
+ * Space pauses and resumes, 1, 2 and 3 set the speed, M opens MODEL, C collects a
+ * bubble and Escape opens the pause menu.
+ */
+export function useGameShortcuts({ enabled = true, onModel, onMenu }: ShortcutOptions = {}): void {
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      // A dialog that just closed on this key already handled it (it calls preventDefault),
+      // and React can re-enable these shortcuts before the event reaches the window.
+      if (e.defaultPrevented) return;
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
       const { togglePause, setSpeed, dispatch, game } = useGameStore.getState();
       if (e.key === ' ') {
@@ -29,6 +37,11 @@ export function useGameShortcuts({ enabled = true, onModel }: ShortcutOptions = 
         if (e.target instanceof HTMLButtonElement) return;
         e.preventDefault();
         togglePause();
+        return;
+      }
+      if (e.key === 'Escape' && onMenu) {
+        e.preventDefault();
+        onMenu();
         return;
       }
       const key = e.key.toLowerCase();
@@ -53,5 +66,5 @@ export function useGameShortcuts({ enabled = true, onModel }: ShortcutOptions = 
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled, onModel]);
+  }, [enabled, onModel, onMenu]);
 }

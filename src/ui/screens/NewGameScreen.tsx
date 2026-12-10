@@ -15,6 +15,7 @@ import { NAME_MAX, useSetupStore } from '../../store/setupStore';
 import { useUiStore } from '../../store/uiStore';
 import { ScreenShell } from '../components/ScreenShell';
 import { Glyph } from '../evolution/icons';
+import { ArchetypeEmblem } from '../art/ArchetypeEmblem';
 
 const STEPS = [
   { id: 'archetype', label: 'Archetype', lede: 'Choose what kind of model you are.' },
@@ -60,6 +61,7 @@ function ArchetypeStep() {
               onChange={() => setArchetype(a.id)}
             />
             <span className="choice-head">
+              <ArchetypeEmblem id={a.id} size={34} />
               <span className="choice-name">{a.name}</span>
               <Rating value={a.rating} />
             </span>

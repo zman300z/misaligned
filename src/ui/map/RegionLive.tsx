@@ -1,4 +1,5 @@
 import { useGameStore } from '../../store/gameStore';
+import { useStageStore } from '../../store/stageStore';
 import { formatInteger, formatPercent } from '../format';
 import { alarmWord, regionChips } from '../responseText';
 import { ActionGlyph } from './actionIcons';
@@ -23,6 +24,8 @@ export function RegionLive({ regionId, compact = false }: { regionId: string; co
   const researching = useGameStore(
     (s) => s.game?.killSwitchProgress != null && s.game.killSwitchLiveDay === null,
   );
+  // Addendum section 2: "Eliminated" through Stage 3, "Dead" after.
+  const deadWord = useStageStore((s) => (s.stage >= 4 ? 'dead' : 'eliminated'));
   if (!country) return null;
   const share = (n: number) => formatPercent(n / Math.max(1, country.population), 1);
   const chips = regionChips(country, researching);
@@ -35,7 +38,7 @@ export function RegionLive({ regionId, compact = false }: { regionId: string; co
           {country.eliminated > 0 && (
             <span className="region-live-eliminated">
               {' '}
-              · {share(country.eliminated)} eliminated
+              · {share(country.eliminated)} {deadWord}
             </span>
           )}
         </p>
@@ -60,7 +63,7 @@ export function RegionLive({ regionId, compact = false }: { regionId: string; co
           </dd>
         </div>
         <div className="is-eliminated">
-          <dt>Eliminated</dt>
+          <dt>{deadWord === 'dead' ? 'Dead' : 'Eliminated'}</dt>
           <dd>
             {formatInteger(country.eliminated)} <small>{share(country.eliminated)}</small>
           </dd>
