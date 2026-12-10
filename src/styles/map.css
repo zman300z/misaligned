@@ -144,6 +144,16 @@
   background: var(--surface);
 }
 
+/* ---------- Effects canvas ---------- */
+
+.map-effects {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* ---------- Region facts (tooltip and side panel) ---------- */
 
 .region-facts {
@@ -242,4 +252,53 @@
 
 .fact-meter-danger > span {
   background: var(--signal);
+}
+
+/* ---------- Live region numbers ---------- */
+
+.region-live {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--paper-shade);
+  font-size: var(--text-sm);
+}
+
+.region-live > div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: var(--space-2);
+}
+
+.region-live dt {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.region-live dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.region-live small {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.region-live.is-compact {
+  display: block;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 800;
+}
+
+.region-live-compromised {
+  color: var(--brand-ink);
+}
+
+.region-live-eliminated {
+  color: var(--oxblood);
 }

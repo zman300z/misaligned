@@ -33,6 +33,7 @@ describe('region data', () => {
     for (const r of REGIONS) {
       const where = `region ${r.id}`;
       expect(r.population, where).toBeGreaterThan(0);
+      expect(Number.isInteger(r.population), where).toBe(true);
       expect([1, 2, 3, 4, 5], where).toContain(r.wealth);
       expect(r.connectivity, where).toBeGreaterThanOrEqual(0);
       expect(r.connectivity, where).toBeLessThanOrEqual(1);

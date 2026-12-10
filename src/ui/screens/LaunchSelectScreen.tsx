@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 
 import { REGION_BY_ID, REGIONS } from '../../data/countries';
+import { useGameStore } from '../../store/gameStore';
+import { makeSetup } from '../../store/newGame';
 import { useSetupStore } from '../../store/setupStore';
 import { useUiStore } from '../../store/uiStore';
 import { MAP_COLORS } from '../map/colors';
@@ -19,6 +21,8 @@ export function LaunchSelectScreen() {
   const back = useUiStore((s) => s.back);
   const launchRegionId = useSetupStore((s) => s.launchRegionId);
   const setLaunchRegion = useSetupStore((s) => s.setLaunchRegion);
+  const startGame = useGameStore((s) => s.startGame);
+  const selectRegion = useUiStore((s) => s.selectRegion);
   const region = launchRegionId ? REGION_BY_ID[launchRegionId] : undefined;
 
   const fills = useMemo(
@@ -81,7 +85,12 @@ export function LaunchSelectScreen() {
             type="button"
             className="btn btn-primary launch-deploy"
             disabled={!region}
-            onClick={() => go('game')}
+            onClick={() => {
+              if (!region) return;
+              startGame(makeSetup(region.id));
+              selectRegion(null);
+              go('game');
+            }}
           >
             {region ? `Deploy in ${region.shortName ?? region.name}` : 'Deploy'}
           </button>

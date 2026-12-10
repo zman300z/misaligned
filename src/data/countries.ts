@@ -53,7 +53,7 @@ export interface RegionDef {
 
 const M = 1_000_000;
 
-export const REGIONS: readonly RegionDef[] = [
+const REGION_LIST: readonly RegionDef[] = [
   // ---------------- North America ----------------
   {
     id: 'canada',
@@ -1092,6 +1092,12 @@ export const REGIONS: readonly RegionDef[] = [
     isIsland: true,
   },
 ];
+
+/** Every region, with populations rounded to whole people (`68.4 * M` carries float dust). */
+export const REGIONS: readonly RegionDef[] = REGION_LIST.map((r) => ({
+  ...r,
+  population: Math.round(r.population),
+}));
 
 /**
  * Land links that are not shared borders on the map (tunnels, bridges, regional

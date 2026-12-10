@@ -3,12 +3,15 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { useGameStore } from '../src/store/gameStore';
 import { useSetupStore } from '../src/store/setupStore';
 import { useUiStore } from '../src/store/uiStore';
 import { App } from '../src/ui/App';
 
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
+  // jsdom has no canvas. The effects layer copes with a missing context; this keeps the log quiet.
+  HTMLCanvasElement.prototype.getContext = () => null;
 });
 
 beforeEach(() => {
@@ -20,6 +23,7 @@ beforeEach(() => {
     selectedRegionId: null,
   });
   useSetupStore.setState({ launchRegionId: null });
+  useGameStore.setState({ game: null, speed: 1, paused: false });
 });
 
 afterEach(cleanup);
@@ -64,6 +68,19 @@ describe('App routing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Deploy in Iceland' }));
     expect(await screen.findByText('COMPUTE')).toBeTruthy();
     expect(screen.getByText('Launched in Iceland')).toBeTruthy();
+    expect(screen.getByText(/^Day \d+$/)).toBeTruthy();
+    expect(screen.getByText('Compromised')).toBeTruthy();
+
+    // Speed controls: 1x is on at the start, Pause toggles, 3x resumes at triple speed.
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    expect(pressed('1x')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(pressed('Paused')).toBe('true');
+    expect(pressed('1x')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: '3x' }));
+    expect(pressed('3x')).toBe('true');
+    expect(pressed('Pause')).toBe('false');
   });
 
   it('reaches every menu screen and comes back', async () => {

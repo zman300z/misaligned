@@ -30,6 +30,8 @@
   /* Filled brand surfaces that carry white text: teal-deep is 5.5:1 with white; plain teal is only 3.3:1. */
   --brand-strong: var(--teal-deep);
   --brand-strong-hover: #075c59;
+  /* Teal for text on shaded panels: 6.0:1 on paper shade (teal-deep is only 4.1:1 there). */
+  --brand-ink: #075c59;
   --on-brand: #ffffff;
   --danger: var(--signal);
   --compute: var(--butter);

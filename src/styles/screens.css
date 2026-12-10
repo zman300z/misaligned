@@ -220,9 +220,34 @@
   font-size: var(--text-lg);
 }
 
-.game-speed {
+.speed-controls {
   display: flex;
-  gap: var(--space-1);
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-shade);
+}
+
+.speed-button {
+  min-width: 52px;
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.speed-button:hover {
+  background: rgba(29, 28, 33, 0.06);
+}
+
+.speed-button[aria-pressed='true'] {
+  background: var(--brand-strong);
+  color: var(--on-brand);
 }
 
 .game-compute {
@@ -250,9 +275,98 @@
   flex-direction: column;
 }
 
+.game-calendar {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
 .game-launch {
   font-size: var(--text-xs);
   color: var(--text-muted);
+}
+
+/* ---------- Population bar ---------- */
+
+.population {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.population-bar {
+  display: flex;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  border: 1px solid rgba(29, 28, 33, 0.35);
+  background: var(--land);
+}
+
+.population-segment {
+  flex-shrink: 0;
+  flex-basis: 0;
+  transition: flex-grow var(--duration-slow) var(--ease-out);
+}
+
+.population-segment.is-unaffected {
+  background: var(--land);
+}
+
+.population-segment.is-compromised {
+  min-width: 3px;
+  background: var(--teal);
+}
+
+.population-segment.is-eliminated {
+  min-width: 3px;
+  background: var(--oxblood);
+}
+
+.population-legend {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-xs);
+}
+
+.population-item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.population-item dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.population-item dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.population-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(29, 28, 33, 0.35);
+}
+
+.population-item.is-unaffected .population-swatch {
+  background: var(--land);
+}
+
+.population-item.is-compromised .population-swatch {
+  background: var(--teal);
+}
+
+.population-item.is-eliminated .population-swatch {
+  background: var(--oxblood);
 }
 
 .game-map {

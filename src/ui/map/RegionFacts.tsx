@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { memberNames, type RegionDef } from '../../data/countries';
 import { formatPercent, formatPopulation } from '../format';
 import {
@@ -10,6 +12,8 @@ import {
 
 interface RegionFactsProps {
   region: RegionDef;
+  /** Live match numbers, shown under the name. */
+  live?: ReactNode;
   /** Tooltip size: hides the network details. */
   compact?: boolean;
 }
@@ -22,12 +26,13 @@ function Meter({ value, tone }: { value: number; tone: 'brand' | 'danger' }) {
   );
 }
 
-export function RegionFacts({ region, compact = false }: RegionFactsProps) {
+export function RegionFacts({ region, compact = false, live }: RegionFactsProps) {
   const members = memberNames(region);
   return (
     <div className={compact ? 'region-facts is-compact' : 'region-facts'}>
       <h3 className="region-facts-name">{region.name}</h3>
       {members.length > 0 && <p className="region-facts-members">Includes {members.join(', ')}</p>}
+      {live}
       <dl className="region-facts-list">
         <div>
           <dt>Population</dt>

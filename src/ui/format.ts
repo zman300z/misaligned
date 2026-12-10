@@ -28,3 +28,16 @@ export function formatPercent(fraction: number, digits = 0): string {
 export function formatInteger(value: number): string {
   return integer.format(Math.round(value));
 }
+
+const calendar = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** The calendar date `day` days after a YYYY-MM-DD start date: "Dec 9, 2031". */
+export function formatGameDate(startDate: string, day: number): string {
+  const [year = 2031, month = 1, date = 1] = startDate.split('-').map(Number);
+  return calendar.format(new Date(Date.UTC(year, month - 1, date + day)));
+}

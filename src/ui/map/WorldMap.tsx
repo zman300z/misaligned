@@ -14,6 +14,7 @@ import {
 
 import { MAP_COLORS } from './colors';
 import { getMapLayout, type RegionLayout } from './layout';
+import { MapProjectorContext, type MapProjector } from './mapProjector';
 import { centerOn, IDENTITY_VIEW, panBy, zoomAround, type View, type ViewLimits } from './view';
 
 export interface WorldMapProps {
@@ -25,6 +26,8 @@ export interface WorldMapProps {
   renderTooltip?: (regionId: string) => ReactNode;
   className?: string;
   label?: string;
+  /** Layers drawn over the map, such as the effects canvas. They can call useMapProjector(). */
+  children?: ReactNode;
 }
 
 const DRAG_THRESHOLD_PX = 5;
@@ -76,6 +79,7 @@ export function WorldMap({
   renderTooltip,
   className,
   label = 'World map',
+  children,
 }: WorldMapProps) {
   const layout = getMapLayout();
   const limits: ViewLimits = useMemo(
@@ -94,6 +98,7 @@ export function WorldMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<SVGGElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<Gesture | null>(null);
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
@@ -106,6 +111,28 @@ export function WorldMap({
     const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
     return [p.x, p.y];
   }, []);
+
+  const projector = useMemo<MapProjector>(
+    () => ({
+      current() {
+        const svg = svgRef.current;
+        const viewport = viewportRef.current;
+        const container = containerRef.current;
+        const ctm = svg?.getScreenCTM();
+        if (!viewport || !container || !ctm) return null;
+        // The computed transform includes CSS transitions, so overlays track animated zooms.
+        const transform = getComputedStyle(viewport).transform;
+        const m = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
+        const box = container.getBoundingClientRect();
+        return {
+          scale: ctm.a * m.a,
+          tx: ctm.a * m.e + ctm.e - box.left,
+          ty: ctm.d * m.f + ctm.f - box.top,
+        };
+      },
+    }),
+    [],
+  );
 
   /** Client pixels per map-frame unit. */
   const frameScale = useCallback(() => svgRef.current?.getScreenCTM()?.a || 1, []);
@@ -303,6 +330,7 @@ export function WorldMap({
           </pattern>
         </defs>
         <g
+          ref={viewportRef}
           className={animating ? 'map-viewport is-animating' : 'map-viewport'}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}
         >
@@ -330,6 +358,8 @@ export function WorldMap({
           {selected && <path d={selected.d} className="map-region-selected" />}
         </g>
       </svg>
+
+      <MapProjectorContext.Provider value={projector}>{children}</MapProjectorContext.Provider>
 
       {tooltip && (
         <div ref={tooltipRef} className="map-tooltip" role="status">
