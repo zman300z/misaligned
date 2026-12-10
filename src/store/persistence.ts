@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   seenColdOpen: `${PREFIX}seen-cold-open`,
   autosave: `${PREFIX}autosave`,
   autoCollectBubbles: `${PREFIX}auto-collect-bubbles`,
+  profile: `${PREFIX}profile`,
 } as const;
 
 function storage(): Storage | null {

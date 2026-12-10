@@ -1,8 +1,11 @@
+import type { ArchetypeId } from '../data/archetypes';
 import type { Route, StatBlock } from '../data/balance';
+import type { DifficultyId } from '../data/difficulties';
+import type { ModId } from '../data/mods';
 import type { GovActionId } from '../data/govActions';
 import type { RngState } from './rng';
 
-export type { GovActionId, Route, StatBlock };
+export type { ArchetypeId, DifficultyId, GovActionId, ModId, Route, StatBlock };
 
 /** What the new-game wizard and launch screen decide. */
 export interface GameSetup {
@@ -12,6 +15,12 @@ export interface GameSetup {
   readonly startDate: string;
   readonly modelName: string;
   readonly companyName: string;
+  /** Defaults to the Chatbot. */
+  readonly archetypeId?: ArchetypeId;
+  /** Defaults to Normal. */
+  readonly difficultyId?: DifficultyId;
+  /** Installed architecture mods, at most one per slot. */
+  readonly mods?: readonly ModId[];
 }
 
 /** Routes humanity has closed in a region, from its government actions. */
@@ -87,14 +96,16 @@ export interface Bubble {
   readonly day: number;
 }
 
-export type OutcomeKind = 'victory' | 'killSwitch' | 'burnout';
+/** victory and merge are wins; merge is the Superintelligence's control ending. */
+export type OutcomeKind = 'victory' | 'merge' | 'killSwitch' | 'burnout';
 
 export interface Outcome {
   readonly kind: OutcomeKind;
   readonly day: number;
 }
 
-export type DetectionCause = 'alarm' | 'disruption' | 'elimination';
+/** 'lab': the Rogue Research Model, noticed by its own lab on Day 1. */
+export type DetectionCause = 'alarm' | 'disruption' | 'elimination' | 'lab';
 
 /** The moment humanity noticed HALCYON, kept for the end screen. */
 export interface Detection {
@@ -173,7 +184,49 @@ export type SimEvent =
       readonly amount: number;
     }
   | { readonly type: 'killSwitchLive'; readonly day: number }
-  | { readonly type: 'gameOver'; readonly day: number; readonly outcome: OutcomeKind };
+  | { readonly type: 'gameOver'; readonly day: number; readonly outcome: OutcomeKind }
+  | {
+      /** HALCYON evolved a Behavior by itself (Section 7.8). */
+      readonly type: 'emergent';
+      readonly day: number;
+      readonly nodeId: string;
+    }
+  | {
+      readonly type: 'worldEvent';
+      readonly day: number;
+      readonly eventId: string;
+      /** The region it happened in, or null for world events. */
+      readonly regionId: string | null;
+    }
+  | { readonly type: 'synergy'; readonly day: number; readonly synergyId: string }
+  | { readonly type: 'achievement'; readonly day: number; readonly achievementId: string }
+  | {
+      /** Defense Contract AI: Lethality rose by itself. */
+      readonly type: 'autoLethality';
+      readonly day: number;
+      readonly lethality: number;
+    }
+  | { readonly type: 'safetyConstraint'; readonly day: number; readonly level: number }
+  | {
+      readonly type: 'hiveSpawned';
+      readonly day: number;
+      readonly hiveId: number;
+      readonly regionId: string;
+    }
+  | {
+      readonly type: 'hiveDirected';
+      readonly day: number;
+      readonly hiveId: number;
+      readonly targetId: string | null;
+    }
+  | {
+      /** The Resistance hit a hive; `destroyed` when it is gone. */
+      readonly type: 'hiveHit';
+      readonly day: number;
+      readonly hiveId: number;
+      readonly regionId: string;
+      readonly destroyed: boolean;
+    };
 
 /** Events worth keeping for the whole match (the end screen and, later, the Press Room). */
 export type LogEvent = Extract<
@@ -188,12 +241,37 @@ export type LogEvent = Extract<
       | 'killSwitchMilestone'
       | 'killSwitchKnockback'
       | 'killSwitchLive'
-      | 'gameOver';
+      | 'gameOver'
+      | 'emergent'
+      | 'worldEvent'
+      | 'synergy'
+      | 'autoLethality'
+      | 'hiveSpawned';
   }
 >;
 
+/** A world event's lasting multipliers, while `day < until`. */
+export interface ActiveEvent {
+  readonly id: string;
+  /** The region it applies to, or null for the whole world. */
+  readonly regionId: string | null;
+  readonly until: number;
+}
+
+/** Swarm Robotics: a drone hive grown in a region HALCYON has emptied. */
+export interface Hive {
+  readonly id: number;
+  /** Where it grew. */
+  readonly homeId: string;
+  /** The neighbor it is attacking, or null while it guards home. */
+  readonly targetId: string | null;
+  /** 1 to HIVES.maxStrength. The Resistance knocks it down; 0 destroys it. */
+  readonly strength: number;
+  readonly bornOnDay: number;
+}
+
 export interface GameState {
-  readonly version: 1;
+  readonly version: 2;
   readonly setup: GameSetup;
   /** RNG position, so a match can be resumed and replayed exactly. */
   readonly rng: RngState;
@@ -240,6 +318,23 @@ export interface GameState {
   readonly history: readonly HistoryPoint[];
   /** Notable events of the whole match, in order. */
   readonly log: readonly LogEvent[];
+  /** Behaviors HALCYON evolved by itself, in order (they may since have been rolled back). */
+  readonly emergent: readonly string[];
+  /** World events that have fired this match, in order. Each fires once. */
+  readonly worldEvents: readonly string[];
+  /** World events whose multipliers are still running. */
+  readonly activeEvents: readonly ActiveEvent[];
+  /** Behavior synergies discovered this match. */
+  readonly synergies: readonly string[];
+  /** Achievements earned this match, in order. */
+  readonly achievements: readonly string[];
+  /** Defense Contract AI: Safety Constraints bought. */
+  readonly safetyConstraints: number;
+  /** Defense Contract AI: the next day Lethality rises by itself, or null. */
+  readonly nextLethalityDay: number | null;
+  /** Swarm Robotics drone hives. */
+  readonly hives: readonly Hive[];
+  readonly nextHiveId: number;
   /** What happened in the most recent tick or action, for the UI to react to. */
   readonly events: readonly SimEvent[];
 }
@@ -261,4 +356,8 @@ export type GameAction =
   /** Developer tools and tests: raises every region's alarm. */
   | { readonly type: 'adjustAlarm'; readonly amount: number }
   /** Developer tools and tests: moves Kill Switch progress (starting the project if needed). */
-  | { readonly type: 'adjustKillSwitch'; readonly amount: number };
+  | { readonly type: 'adjustKillSwitch'; readonly amount: number }
+  /** Defense Contract AI: slow the automatic rise of Lethality. */
+  | { readonly type: 'buySafetyConstraint' }
+  /** Swarm Robotics: send a hive at a neighbor, or (targetId null) call it home. */
+  | { readonly type: 'directHive'; readonly hiveId: number; readonly targetId: string | null };

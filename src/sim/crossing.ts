@@ -52,7 +52,8 @@ export function canReceive(country: CountryState): boolean {
 
 /** Daily chance that one roll on `route` from `source` succeeds. */
 export function crossingChance(route: Route, source: CountryState, mods: Modifiers): number {
-  return clamp(CROSSING.chance[route] * pressure(source) * mods.routes[route], 0, 1);
+  const event = mods.events.crossing.get(source.id) ?? 1;
+  return clamp(CROSSING.chance[route] * pressure(source) * mods.routes[route] * event, 0, 1);
 }
 
 /** Bigger, better-connected regions are likelier cable and satellite destinations. */

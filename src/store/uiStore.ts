@@ -29,11 +29,14 @@ export interface UiState {
   outcome: OutcomeKind | null;
   /** The region selected on the in-game map (opens the Country Card from M6). */
   selectedRegionId: string | null;
+  /** A Swarm drone hive the player is directing. */
+  selectedHiveId: number | null;
   /** The MODEL (evolution) screen's open tab, kept between visits. */
   modelTab: TreeId;
   go: (screen: ScreenId) => void;
   setModelTab: (tab: TreeId) => void;
   selectRegion: (regionId: string | null) => void;
+  selectHive: (hiveId: number | null) => void;
   back: () => void;
   openProfile: (tab: ProfileTab) => void;
   showEnd: (outcome: OutcomeKind) => void;
@@ -52,11 +55,15 @@ export const useUiStore = create<UiState>()((set) => ({
   profileTab: 'unlocks',
   outcome: null,
   selectedRegionId: null,
+  selectedHiveId: null,
   modelTab: 'distribution',
 
   setModelTab: (modelTab) => set({ modelTab }),
 
-  selectRegion: (selectedRegionId) => set({ selectedRegionId }),
+  selectRegion: (selectedRegionId) =>
+    set(selectedRegionId ? { selectedRegionId, selectedHiveId: null } : { selectedRegionId }),
+  selectHive: (selectedHiveId) =>
+    set(selectedHiveId !== null ? { selectedHiveId, selectedRegionId: null } : { selectedHiveId }),
 
   go: (screen) =>
     set((state) =>

@@ -63,7 +63,8 @@ export function alarmTarget(
     (1 + mods.regulatedAlarm * regulation);
   const lethality = Math.max(0, stats.lethality) * ALARM.lethality * root;
   const eliminated = (ALARM.eliminated * country.eliminated) / country.population;
-  return clamp(ALARM.presence * touched + disruption + lethality + eliminated, 0, ALARM.max);
+  const target = ALARM.presence * touched + disruption + lethality + eliminated;
+  return clamp(target * mods.rules.difficulty.alarmRate * mods.events.alarm, 0, ALARM.max);
 }
 
 /** One day of movement toward a target: fast up, slow down. */
@@ -136,9 +137,11 @@ export function detectionCause(
   globalAlarm: number,
   stats: StatBlock,
   anyEliminated: boolean,
+  /** Difficulty: lower thresholds mean earlier detection. */
+  threshold = 1,
 ): DetectionCause | null {
   if (anyEliminated) return 'elimination';
-  if (stats.disruption >= DETECTION.disruption) return 'disruption';
-  if (globalAlarm >= DETECTION.globalAlarm) return 'alarm';
+  if (stats.disruption >= DETECTION.disruption * threshold) return 'disruption';
+  if (globalAlarm >= DETECTION.globalAlarm * threshold) return 'alarm';
   return null;
 }

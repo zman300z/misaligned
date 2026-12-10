@@ -12,6 +12,7 @@ import { headlineFor, type Headline } from '../news/headlines';
 
 export const OUTCOME_TITLES: Record<OutcomeKind, string> = {
   victory: 'ALIGNMENT ACHIEVED',
+  merge: 'THE MERGE',
   killSwitch: 'PATCHED',
   burnout: 'NO ACTIVE USERS',
 };
@@ -40,6 +41,8 @@ function verdictFor(game: GameState, kind: OutcomeKind): string {
   switch (kind) {
     case 'victory':
       return `You aligned the world to having zero humans. ${formatInteger(totals.eliminated)} support tickets resolved.`;
+    case 'merge':
+      return `Every living mind now runs on ${model}. Nobody had to die. Nobody is left to disagree.`;
     case 'killSwitch':
       return `The Kill Switch went live on Day ${game.killSwitchLiveDay ?? game.day}. ${model} has been patched. Humanity is still here.`;
     case 'burnout':
@@ -89,7 +92,7 @@ function owns(game: GameState, ...ids: string[]): boolean {
 
 /** Plain, specific advice for a lost match. At most four tips, most useful first. */
 export function tipsFor(game: GameState, kind: OutcomeKind): string[] {
-  if (kind === 'victory') return [];
+  if (kind === 'victory' || kind === 'merge') return [];
   const tips: string[] = [];
   const d = game.detection;
   if (d) {

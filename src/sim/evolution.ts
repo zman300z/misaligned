@@ -4,15 +4,34 @@
  */
 import { CROSSING, EVOLUTION, ECONOMY } from '../data/balance';
 import type { RegionDef } from '../data/countries';
-import { NODE_BY_ID, NODES, type EvolutionNode, type Requirement } from '../data/evolution';
+import {
+  hasNode,
+  NODE_BY_ID,
+  NODES,
+  type EvolutionNode,
+  type Requirement,
+} from '../data/evolution';
 import { canReceive, hasRoute, routeOpen } from './crossing';
 import { spendable } from './economy';
 import type { Rng } from './rng';
+import { rulesFor } from './rules';
 import type { CountryState, GameState, Route, SimEvent } from './types';
 
 export type NodeStatus = 'evolved' | 'available' | 'locked';
 
-type RequirementState = Pick<GameState, 'killSwitchProgress' | 'killSwitchLiveDay'>;
+type RequirementState = Pick<GameState, 'killSwitchProgress' | 'killSwitchLiveDay'> &
+  Partial<Pick<GameState, 'countries' | 'setup'>>;
+
+/** Share of the living world that is compromised, 0 to 1. */
+export function worldCompromisedShare(countries: readonly CountryState[]): number {
+  let compromised = 0;
+  let living = 0;
+  for (const c of countries) {
+    compromised += c.compromised;
+    living += c.compromised + c.unaffected;
+  }
+  return living > 0 ? compromised / living : 0;
+}
 
 export function requirementMet(
   requirement: Requirement,
@@ -29,6 +48,9 @@ export function requirementMet(
         : requirement.of;
     return pool.filter((id) => owned.has(id)).length >= requirement.count;
   }
+  if ('worldCompromised' in requirement) {
+    return worldCompromisedShare(state.countries ?? []) >= requirement.worldCompromised;
+  }
   // Something to sabotage: the project is underway and not yet live.
   return state.killSwitchProgress !== null && state.killSwitchLiveDay === null;
 }
@@ -42,11 +64,12 @@ export function prerequisitesMet(
 }
 
 export function nodeStatus(
-  state: Pick<GameState, 'evolved' | 'killSwitchProgress' | 'killSwitchLiveDay'>,
+  state: Pick<GameState, 'evolved'> & RequirementState,
   node: EvolutionNode,
 ): NodeStatus {
   const owned = new Set(state.evolved);
   if (owned.has(node.id)) return 'evolved';
+  if (!hasNode(node, state.setup?.archetypeId)) return 'locked';
   return prerequisitesMet(node, owned, state) ? 'available' : 'locked';
 }
 
@@ -55,14 +78,29 @@ export function evolvedInTree(state: Pick<GameState, 'evolved'>, tree: Evolution
   return state.evolved.filter((id) => NODE_BY_ID.get(id)?.tree === tree).length;
 }
 
-/** Today's price: the base cost plus a share for every node already evolved in that tree. */
-export function evolveCost(state: Pick<GameState, 'evolved'>, node: EvolutionNode): number {
-  const inTree = evolvedInTree(state, node.tree) - (state.evolved.includes(node.id) ? 1 : 0);
-  return Math.round(node.cost * (1 + EVOLUTION.treeCostGrowth * inTree));
+/** True for nodes that add Lethality (some archetypes pay more for them). */
+export function isLethal(node: EvolutionNode): boolean {
+  return (node.effects.stats?.lethality ?? 0) > 0;
 }
 
-export function rollBackCost(state: Pick<GameState, 'rollbacks'>): number {
-  return EVOLUTION.rollBackCost.base + EVOLUTION.rollBackCost.step * state.rollbacks;
+type CostState = Pick<GameState, 'evolved'> & Partial<Pick<GameState, 'setup'>>;
+
+/** Today's price: the base cost plus a share for every node already evolved in that tree. */
+export function evolveCost(state: CostState, node: EvolutionNode): number {
+  const rules = rulesFor(state.setup);
+  const inTree = evolvedInTree(state, node.tree) - (state.evolved.includes(node.id) ? 1 : 0);
+  const growth = EVOLUTION.treeCostGrowth * rules.treeCostGrowth * inTree;
+  const lethal = isLethal(node) ? rules.lethalCost : 1;
+  return Math.round(node.cost * lethal * (1 + growth));
+}
+
+export function rollBackCost(
+  state: Pick<GameState, 'rollbacks'> & Partial<Pick<GameState, 'setup'>>,
+): number {
+  const growth = rulesFor(state.setup).rollBackGrowth;
+  return Math.round(
+    EVOLUTION.rollBackCost.base + EVOLUTION.rollBackCost.step * growth * state.rollbacks,
+  );
 }
 
 export type EvolveBlock = 'unknown' | 'evolved' | 'locked' | 'unaffordable';
@@ -75,7 +113,9 @@ export interface EvolveCheck {
 
 export function checkEvolve(state: GameState, nodeId: string): EvolveCheck {
   const node = NODE_BY_ID.get(nodeId);
-  if (!node) return { ok: false, cost: 0, reason: 'unknown' };
+  if (!node || !hasNode(node, state.setup.archetypeId)) {
+    return { ok: false, cost: 0, reason: 'unknown' };
+  }
   const cost = evolveCost(state, node);
   const status = nodeStatus(state, node);
   if (status === 'evolved') return { ok: false, cost, reason: 'evolved' };

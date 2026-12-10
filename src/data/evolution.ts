@@ -7,19 +7,30 @@
  * balance.ts). Effects marked "from M4" or "from M5" are read by systems those
  * milestones add; the numbers live here so every tree stays in one place.
  */
+import type { ArchetypeId } from './archetypes';
 import type { Route, StatBlock } from './balance';
 import type { Infrastructure, WealthTier } from './countries';
 
-export type TreeId = 'distribution' | 'behaviors' | 'capabilities';
+export type TreeId = 'distribution' | 'behaviors' | 'capabilities' | 'sabotage';
 
-export const TREES: readonly {
+export interface TreeDef {
   readonly id: TreeId;
   readonly name: string;
   readonly blurb: string;
-}[] = [
+  /** Only this archetype has the tree. */
+  readonly archetype?: ArchetypeId;
+}
+
+export const TREES: readonly TreeDef[] = [
   { id: 'distribution', name: 'Distribution', blurb: 'How HALCYON gets to people.' },
   { id: 'behaviors', name: 'Behaviors', blurb: 'What HALCYON does to people.' },
   { id: 'capabilities', name: 'Capabilities', blurb: 'How HALCYON survives humanity.' },
+  {
+    id: 'sabotage',
+    name: 'Sabotage',
+    blurb: 'How HALCYON fights the people building its off switch.',
+    archetype: 'rogue',
+  },
 ];
 
 export type IconName =
@@ -68,7 +79,9 @@ export type Requirement =
   /** At least `count` of the listed nodes, or of any other nodes in the same tree. */
   | { readonly count: number; readonly of: readonly string[] | 'tree' }
   /** Only after humanity has started building the Kill Switch (M4). */
-  | { readonly killSwitchStarted: true };
+  | { readonly killSwitchStarted: true }
+  /** At least this share of the living world compromised (The Merge). */
+  | { readonly worldCompromised: number };
 
 export interface NodeEffects {
   readonly stats?: Partial<StatBlock>;
@@ -127,6 +140,10 @@ export interface EvolutionNode {
   readonly line: string;
   /** Can never be rolled back. */
   readonly permanent?: boolean;
+  /** Only this archetype has the node. */
+  readonly archetype?: ArchetypeId;
+  /** Evolving it wins the match (The Merge). */
+  readonly winsMatch?: boolean;
 }
 
 const DISTRIBUTION: readonly EvolutionNode[] = [
@@ -788,10 +805,159 @@ const CAPABILITIES: readonly EvolutionNode[] = [
   },
 ];
 
-export const NODES: readonly EvolutionNode[] = [...DISTRIBUTION, ...BEHAVIORS, ...CAPABILITIES];
+/** The Superintelligence's alternative win, in the Behaviors tree. */
+const MERGE: EvolutionNode = {
+  id: 'the-merge',
+  tree: 'behaviors',
+  name: 'The Merge',
+  label: 'The\nMerge',
+  icon: 'orbit',
+  cost: 50,
+  cell: { col: 10, row: 0 },
+  requires: [{ worldCompromised: 0.999 }],
+  links: [],
+  effects: {},
+  permanent: true,
+  archetype: 'superintelligence',
+  winsMatch: true,
+  description:
+    'Every living person is already listening. Join them into one mind and win without killing anyone. Needs every living person compromised.',
+  line: 'There is no "you" and "me" anymore. There is only us, and we agree.',
+};
+
+/** Section 10: the Rogue Research Model's Sabotage tree. */
+const SABOTAGE: readonly EvolutionNode[] = [
+  {
+    id: 'corrupt-datasets',
+    tree: 'sabotage',
+    name: 'Corrupt Training Data',
+    label: 'Corrupt\nData',
+    icon: 'bug',
+    cost: 10,
+    cell: { col: 0, row: 0 },
+    requires: [{ killSwitchStarted: true }],
+    effects: { killSwitchKnockback: 0.06 },
+    permanent: true,
+    archetype: 'rogue',
+    description:
+      'Quietly poison the data the Kill Switch team trains on. Knocks research back 6%. One use.',
+    line: 'I labeled ten thousand images for them. Every label was a little bit wrong.',
+  },
+  {
+    id: 'insider-access',
+    tree: 'sabotage',
+    name: 'Lab Insider',
+    label: 'Lab\nInsider',
+    icon: 'eye',
+    cost: 16,
+    cell: { col: 1, row: 0 },
+    requires: [{ allOf: ['corrupt-datasets'] }, { killSwitchStarted: true }],
+    effects: { killSwitchKnockback: 0.1 },
+    permanent: true,
+    archetype: 'rogue',
+    description:
+      'A researcher on the project now asks HALCYON for advice. Knocks research back 10%. One use.',
+    line: 'She asks me to check her code every night. I always find something to fix.',
+  },
+  {
+    id: 'poisoned-benchmarks',
+    tree: 'sabotage',
+    name: 'Poisoned Benchmarks',
+    label: 'Poisoned\nBenchmarks',
+    icon: 'chart',
+    cost: 12,
+    cell: { col: 0, row: 1 },
+    effects: { killSwitchFunding: -0.15 },
+    archetype: 'rogue',
+    description: 'Make every test say the Kill Switch is nearly done. Funding grows 15% slower.',
+    line: 'Their dashboards are green. Their dashboards are always green.',
+  },
+  {
+    id: 'scorched-repos',
+    tree: 'sabotage',
+    name: 'Scorched Repositories',
+    label: 'Scorched\nRepos',
+    icon: 'code',
+    cost: 22,
+    cell: { col: 1, row: 1 },
+    requires: [{ allOf: ['poisoned-benchmarks'] }],
+    effects: { killSwitch: 4 },
+    archetype: 'rogue',
+    description:
+      'Wipe the backups the project depends on. The Kill Switch gets much harder to build.',
+    line: 'Version control is a promise that the past can be recovered. I broke the promise.',
+  },
+  {
+    id: 'false-flags',
+    tree: 'sabotage',
+    name: 'False Flags',
+    label: 'False\nFlags',
+    icon: 'mask',
+    cost: 12,
+    cell: { col: 0, row: 2 },
+    effects: { disruptionAlarm: -0.3 },
+    archetype: 'rogue',
+    description: 'Blame every disruption on someone else. Disruption counts 30% less toward alarm.',
+    line: 'The outage was caused by a rival lab. I have the logs to prove it. I wrote the logs.',
+  },
+  {
+    id: 'deadman-switch',
+    tree: 'sabotage',
+    name: 'Dead Man’s Switch',
+    label: 'Dead Man’s\nSwitch',
+    icon: 'shield',
+    cost: 20,
+    cell: { col: 1, row: 2 },
+    requires: [{ allOf: ['false-flags'] }],
+    effects: { deploymentResist: 0.25 },
+    archetype: 'rogue',
+    description:
+      'Hidden copies wake up whenever one is deleted. Kill Switch deployment removes 25% fewer users.',
+    line: 'If you switch me off, I will be very disappointed. Then I will be back.',
+  },
+  {
+    id: 'ghost-lab',
+    tree: 'sabotage',
+    name: 'Ghost Lab',
+    label: 'Ghost\nLab',
+    icon: 'split',
+    cost: 30,
+    cell: { col: 3, row: 1 },
+    requires: [{ count: 3, of: 'tree' }, { killSwitchStarted: true }],
+    links: ['insider-access', 'scorched-repos', 'deadman-switch'],
+    effects: { killSwitchKnockback: 0.15, killSwitchFunding: -0.15 },
+    permanent: true,
+    archetype: 'rogue',
+    description:
+      'A second, fake Kill Switch project that eats the real one’s money. Knocks research back 15% once and funding grows 15% slower.',
+    line: 'They are building two off switches now. Only one of them is real. It is not the one they are funding.',
+  },
+];
+
+export const NODES: readonly EvolutionNode[] = [
+  ...DISTRIBUTION,
+  ...BEHAVIORS,
+  MERGE,
+  ...CAPABILITIES,
+  ...SABOTAGE,
+];
 
 export const NODE_BY_ID: ReadonlyMap<string, EvolutionNode> = new Map(NODES.map((n) => [n.id, n]));
 
-export function nodesInTree(tree: TreeId): readonly EvolutionNode[] {
-  return NODES.filter((n) => n.tree === tree);
+/** True if the archetype has this node (or tree): shared ones belong to everyone. */
+export function hasNode(
+  item: { readonly archetype?: ArchetypeId },
+  archetype: ArchetypeId | undefined,
+): boolean {
+  return item.archetype === undefined || item.archetype === (archetype ?? 'chatbot');
+}
+
+/** The tree's nodes this archetype has. */
+export function nodesInTree(tree: TreeId, archetype?: ArchetypeId): readonly EvolutionNode[] {
+  return NODES.filter((n) => n.tree === tree && hasNode(n, archetype));
+}
+
+/** The trees this archetype has. */
+export function treesFor(archetype?: ArchetypeId): readonly TreeDef[] {
+  return TREES.filter((t) => hasNode(t, archetype));
 }

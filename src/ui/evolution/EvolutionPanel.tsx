@@ -4,9 +4,10 @@
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { NODE_BY_ID, nodesInTree, TREES, type TreeId } from '../../data/evolution';
+import { NODE_BY_ID, nodesInTree, treesFor, type TreeId } from '../../data/evolution';
 import { spendable } from '../../sim/economy';
 import { evolveCost, evolvedInTree, nodeStatus } from '../../sim/evolution';
+import { rulesFor } from '../../sim/rules';
 import { currentStats, killSwitchDifficulty } from '../../sim/stats';
 import { useGameStore } from '../../store/gameStore';
 import { useUiStore } from '../../store/uiStore';
@@ -14,6 +15,7 @@ import { KILL_SWITCH } from '../../data/balance';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Glyph } from './icons';
 import { NodeDetail } from './NodeDetail';
+import { SafetyConstraints } from './SafetyConstraints';
 import { StatStrip } from './StatStrip';
 import { TreeGrid, type NodeView } from './TreeGrid';
 
@@ -22,8 +24,12 @@ const FLASH_MS = 1400;
 export function EvolutionPanel({ onClose }: { onClose: () => void }) {
   const game = useGameStore((s) => s.game);
   const dispatch = useGameStore((s) => s.dispatch);
-  const tree = useUiStore((s) => s.modelTab);
+  const tab = useUiStore((s) => s.modelTab);
   const setTree = useUiStore((s) => s.setModelTab);
+  const archetype = useGameStore((s) => rulesFor(s.game?.setup).archetype.id);
+  const trees = treesFor(archetype);
+  // A tab left over from another archetype's match falls back to the first tree.
+  const tree: TreeId = trees.some((t) => t.id === tab) ? tab : 'distribution';
   const [selected, setSelected] = useState<Partial<Record<TreeId, string>>>({});
   const [flashId, setFlashId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -31,7 +37,7 @@ export function EvolutionPanel({ onClose }: { onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
   useFocusTrap(panelRef, onClose);
 
-  const nodes = nodesInTree(tree);
+  const nodes = nodesInTree(tree, archetype);
   const selectedId = selected[tree] ?? nodes[0]?.id ?? null;
   const node = selectedId ? NODE_BY_ID.get(selectedId) : undefined;
 
@@ -39,13 +45,13 @@ export function EvolutionPanel({ onClose }: { onClose: () => void }) {
     const map = new Map<string, NodeView>();
     if (!game) return map;
     const have = spendable(game.compute);
-    for (const n of nodesInTree(tree)) {
+    for (const n of nodesInTree(tree, archetype)) {
       const status = nodeStatus(game, n);
       const cost = evolveCost(game, n);
       map.set(n.id, { status, cost, affordable: status === 'available' && have >= cost });
     }
     return map;
-  }, [game, tree]);
+  }, [game, tree, archetype]);
 
   const flash = useCallback((id: string) => {
     window.clearTimeout(flashTimer.current);
@@ -70,7 +76,7 @@ export function EvolutionPanel({ onClose }: { onClose: () => void }) {
     const after = useGameStore.getState().game;
     if (after?.evolved.includes(node.id)) {
       flash(node.id);
-      setAnnouncement(`Evolved ${node.name}. HALCYON: ${node.line}`);
+      setAnnouncement(`Evolved ${node.name}. ${game?.setup.modelName}: ${node.line}`);
     }
   };
 
@@ -113,9 +119,10 @@ export function EvolutionPanel({ onClose }: { onClose: () => void }) {
         </header>
 
         <StatStrip stats={stats} killSwitch={killSwitchDifficulty(game)} preview={preview} />
+        <SafetyConstraints game={game} />
 
         <div className="tabs evo-tabs" role="tablist" aria-label="Evolution trees">
-          {TREES.map((t) => (
+          {trees.map((t) => (
             <button
               key={t.id}
               id={`evo-tab-${t.id}`}
@@ -128,7 +135,7 @@ export function EvolutionPanel({ onClose }: { onClose: () => void }) {
             >
               {t.name}
               <span className="evo-tab-count">
-                {evolvedInTree(game, t.id)}/{nodesInTree(t.id).length}
+                {evolvedInTree(game, t.id)}/{nodesInTree(t.id, archetype).length}
               </span>
             </button>
           ))}
@@ -141,9 +148,10 @@ export function EvolutionPanel({ onClose }: { onClose: () => void }) {
           aria-labelledby={`evo-tab-${tree}`}
         >
           <div className="evo-tree">
-            <p className="evo-tree-blurb">{TREES.find((t) => t.id === tree)?.blurb}</p>
+            <p className="evo-tree-blurb">{trees.find((t) => t.id === tree)?.blurb}</p>
             <TreeGrid
               tree={tree}
+              archetype={archetype}
               views={views}
               selectedId={selectedId}
               flashId={flashId}

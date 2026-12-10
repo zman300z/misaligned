@@ -229,8 +229,11 @@ describe('invariants with evolution', () => {
           s = applyAction(s, { type: 'collectBubble', bubbleId: bubble.id, auto: rng.chance(0.3) });
         }
       }
-      const candidate = rng.pick(NODES).id;
-      if (rng.chance(0.25) && checkEvolve(s, candidate).ok) {
+      // Nothing lethal before Day 150, so the match lasts long enough to exercise everything.
+      const pick = rng.pick(NODES);
+      const candidate = pick.id;
+      const tooEarly = day < 150 && (pick.effects.stats?.lethality ?? 0) > 0;
+      if (!tooEarly && rng.chance(0.25) && checkEvolve(s, candidate).ok) {
         const before = s.compute;
         s = applyAction(s, { type: 'evolve', nodeId: candidate });
         expect(s.evolved).toContain(candidate);

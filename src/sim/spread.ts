@@ -62,7 +62,9 @@ export function localReach(
     infrastructureMod(region, mods) *
     wealthMod(region, mods) *
     (1 - actionsPenalty(country)) *
-    (1 - patchBlock(country))
+    (1 - patchBlock(country)) *
+    mods.events.worldReach *
+    (mods.events.reach.get(country.id) ?? 1)
   );
 }
 

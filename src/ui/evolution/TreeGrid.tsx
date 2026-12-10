@@ -5,6 +5,7 @@
  */
 import type { KeyboardEvent } from 'react';
 
+import type { ArchetypeId } from '../../data/archetypes';
 import { nodesInTree, type EvolutionNode, type TreeId } from '../../data/evolution';
 import type { NodeStatus } from '../../sim/evolution';
 import { linksTo } from './effectText';
@@ -52,6 +53,8 @@ export interface NodeView {
 
 interface TreeGridProps {
   tree: TreeId;
+  /** Archetype-only nodes show for their archetype alone. */
+  archetype?: ArchetypeId;
   views: ReadonlyMap<string, NodeView>;
   selectedId: string | null;
   /** A node evolved a moment ago, for its pulse. */
@@ -65,8 +68,8 @@ const STATUS_WORDS: Readonly<Record<NodeStatus, string>> = {
   locked: 'locked',
 };
 
-export function TreeGrid({ tree, views, selectedId, flashId, onSelect }: TreeGridProps) {
-  const nodes = nodesInTree(tree);
+export function TreeGrid({ tree, archetype, views, selectedId, flashId, onSelect }: TreeGridProps) {
+  const nodes = nodesInTree(tree, archetype);
   // Each tree is sized to its own nodes, so narrower trees draw larger.
   const width = Math.max(...nodes.map((n) => cellCenter(n.cell)[0])) + W / 2 + PAD;
   const height = Math.max(...nodes.map((n) => cellCenter(n.cell)[1])) + R + PAD;

@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 
 import { BUBBLES } from '../../data/balance';
 import { REGION_BY_ID } from '../../data/countries';
+import { rulesFor } from '../../sim/rules';
 import type { Bubble } from '../../sim/types';
 import { useGameStore } from '../../store/gameStore';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -23,7 +24,10 @@ export function BubbleLayer() {
   const projector = useMapProjector();
   const bubbles = useGameStore((s) => s.game?.bubbles ?? NO_BUBBLES);
   const dispatch = useGameStore((s) => s.dispatch);
-  const autoCollect = useSettingsStore((s) => s.autoCollectBubbles);
+  const autoSetting = useSettingsStore((s) => s.autoCollectBubbles);
+  // The Auto-Scheduler mod pops Compute Nodes by itself, whatever the setting says.
+  const scheduler = useGameStore((s) => rulesFor(s.game?.setup).autoCollectShare !== null);
+  const autoCollect = autoSetting || scheduler;
   const buttons = useRef(new Map<number, HTMLButtonElement>());
   const ages = useRef(new Map<number, number>());
 

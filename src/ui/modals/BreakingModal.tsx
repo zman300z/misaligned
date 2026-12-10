@@ -6,6 +6,7 @@ import { useRef } from 'react';
 
 import { DETECTION } from '../../data/balance';
 import { REGIONS } from '../../data/countries';
+import { rulesFor } from '../../sim/rules';
 import type { GameState } from '../../sim/types';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { formatGameDate } from '../format';
@@ -25,8 +26,10 @@ function DetectedBody({ game }: { game: GameState }) {
     d?.cause === 'elimination'
       ? 'The first deaths gave you away.'
       : d?.cause === 'disruption'
-        ? `Your Disruption reached ${DETECTION.disruption}: too visible to ignore.`
-        : 'Global alarm crossed the detection line.';
+        ? `Your Disruption reached ${Math.round(DETECTION.disruption * rulesFor(game.setup).difficulty.detectionThreshold)}: too visible to ignore.`
+        : d?.cause === 'lab'
+          ? 'The lab you escaped from saw you go.'
+          : 'Global alarm crossed the detection line.';
   return (
     <>
       <p className="breaking-lede">

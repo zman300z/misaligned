@@ -8,6 +8,7 @@ import type { RegionDef } from '../data/countries';
 import { clamp } from './math';
 import { hasLabs, isAudited } from './response';
 import type { Rng } from './rng';
+import { NORMAL_RULES, type Rules } from './rules';
 import type { Bubble, CountryState } from './types';
 
 /** Whole COMPUTE the player can spend. Guards against float dust like 8.9999999. */
@@ -29,6 +30,7 @@ export function passiveIncome(
   countries: readonly CountryState[],
   stats: StatBlock,
   flatPerDay: number,
+  rules: Rules = NORMAL_RULES,
 ): number {
   let compromised = 0;
   let dataCenters = 0;
@@ -43,9 +45,9 @@ export function passiveIncome(
   const base =
     ECONOMY.subscriptionsPerDay +
     ECONOMY.passivePerLog * Math.log10(1 + compromised) +
-    ECONOMY.dataCenterRate * dataCenters +
+    ECONOMY.dataCenterRate * rules.dataCenterIncome * dataCenters +
     flatPerDay;
-  return base * incomeMultiplier(stats);
+  return base * incomeMultiplier(stats) * rules.passiveIncome;
 }
 
 /** COMPUTE for reaching a region for the first time. */
@@ -53,8 +55,8 @@ export function newRegionBonus(rng: Rng): number {
   return rng.int(ECONOMY.newRegionBonus.min, ECONOMY.newRegionBonus.max);
 }
 
-export function bubbleSpawnChance(stats: StatBlock): number {
-  return clamp(BUBBLES.spawnChance * incomeMultiplier(stats), 0, 1);
+export function bubbleSpawnChance(stats: StatBlock, rules: Rules = NORMAL_RULES): number {
+  return clamp(BUBBLES.spawnChance * incomeMultiplier(stats) * rules.difficulty.bubbleChance, 0, 1);
 }
 
 /** How likely a region is to host the next bubble. Zero without compromised people. */
@@ -64,8 +66,8 @@ export function bubbleWeight(region: RegionDef, country: CountryState): number {
 }
 
 /** COMPUTE a bubble gives: full value by hand, a share when auto-collected. */
-export function bubbleValue(bubble: Bubble, auto: boolean): number {
-  return auto ? bubble.value * BUBBLES.autoCollectShare : bubble.value;
+export function bubbleValue(bubble: Bubble, auto: boolean, rules: Rules = NORMAL_RULES): number {
+  return auto ? bubble.value * (rules.autoCollectShare ?? BUBBLES.autoCollectShare) : bubble.value;
 }
 
 export interface BubbleUpdate {
@@ -87,6 +89,7 @@ export function updateBubbles(
   countries: readonly CountryState[],
   stats: StatBlock,
   rng: Rng,
+  rules: Rules = NORMAL_RULES,
 ): BubbleUpdate {
   const kept = bubbles.filter((b) => day - b.day < BUBBLES.maxAgeDays);
   if (kept.filter((b) => b.kind === 'compute').length >= BUBBLES.maxActive) {
@@ -97,7 +100,7 @@ export function updateBubbles(
   const launch = countries.find((c) => c.id === launchRegionId);
   if (day === BUBBLES.firstBubbleDay && launch && launch.compromised > 0) {
     regionId = launchRegionId;
-  } else if (rng.chance(bubbleSpawnChance(stats))) {
+  } else if (rng.chance(bubbleSpawnChance(stats, rules))) {
     const candidates = countries.flatMap((country, i) => {
       const region = regions[i];
       return region && bubbleWeight(region, country) > 0 ? [{ region, country }] : [];
@@ -112,7 +115,7 @@ export function updateBubbles(
     id: nextBubbleId,
     kind: 'compute',
     regionId,
-    value: rng.int(BUBBLES.value.min, BUBBLES.value.max),
+    value: Math.round(rng.int(BUBBLES.value.min, BUBBLES.value.max) * rules.bubbleValue),
     day,
   };
   return { bubbles: [...kept, bubble], nextBubbleId: nextBubbleId + 1 };

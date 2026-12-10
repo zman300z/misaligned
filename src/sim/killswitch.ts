@@ -51,6 +51,17 @@ export interface ResearchContext {
   readonly mods: Modifiers;
   /** Global actions taken: the Summit and the Treaty change research. */
   readonly globalActions: readonly GovActionId[];
+  /** Days since detection, for archetypes whose research starts slow. */
+  readonly daysResearching?: number;
+}
+
+/** Research speed from difficulty and world events, and a slow start for Defense Contract AI. */
+export function researchSpeed(ctx: ResearchContext): number {
+  const speed = ctx.mods.rules.difficulty.researchSpeed * ctx.mods.events.research;
+  const ramp = ctx.mods.rules.archetype.rules.researchRamp;
+  if (!ramp) return speed;
+  const t = clamp((ctx.daysResearching ?? 0) / ramp.days, 0, 1);
+  return speed * (ramp.start + (1 - ramp.start) * t);
 }
 
 function globalEffect(
@@ -117,7 +128,7 @@ export function dailyProgress(
     if (region) research += regionResearch(region, country, ctx);
   });
   const boost = 1 + globalEffect(ctx, (e) => e.researchBoost);
-  return needed > 0 ? (research * boost) / needed : 0;
+  return needed > 0 ? (research * boost * researchSpeed(ctx)) / needed : 0;
 }
 
 /** Milestones (0.25, 0.5, ...) passed when progress moves from `before` to `after`. */

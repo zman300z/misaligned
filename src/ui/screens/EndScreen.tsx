@@ -3,7 +3,12 @@
  * show what went wrong. Every ending gets the replay graph, the numbers and the
  * headlines that told the story.
  */
+import { ACHIEVEMENT_BY_ID } from '../../data/achievements';
+import { ARCHETYPE_BY_ID } from '../../data/archetypes';
+import { MOD_BY_ID } from '../../data/mods';
 import { useGameStore } from '../../store/gameStore';
+import { matchId } from '../../store/profile';
+import { useProfileStore } from '../../store/profileStore';
 import { useUiStore } from '../../store/uiStore';
 import { matchReport, OUTCOME_TITLES, type MatchReport } from '../end/matchReport';
 import { ReplayGraph, type ReplayMarker } from '../end/ReplayGraph';
@@ -60,6 +65,45 @@ function ScoreCard({ report }: { report: MatchReport }) {
   );
 }
 
+/** What this match unlocked: archetypes, a mod and achievements. */
+function UnlockNotices({ game }: { game: GameState }) {
+  const lastMatch = useProfileStore((s) => s.profile.lastMatch);
+  const unlocks = useProfileStore((s) => s.lastUnlocks);
+  if (lastMatch !== matchId(game)) return null;
+  const items = [
+    ...unlocks.archetypes.map((id) => ({
+      key: `a-${id}`,
+      kind: 'New archetype',
+      name: ARCHETYPE_BY_ID.get(id)?.name ?? id,
+    })),
+    ...unlocks.mods.map((id) => ({
+      key: `m-${id}`,
+      kind: 'New mod',
+      name: MOD_BY_ID.get(id)?.name ?? id,
+    })),
+    ...unlocks.achievements.map((id) => ({
+      key: `c-${id}`,
+      kind: 'Achievement',
+      name: ACHIEVEMENT_BY_ID.get(id)?.name ?? id,
+    })),
+  ];
+  if (items.length === 0) return null;
+  return (
+    <section className="end-unlocks card" aria-labelledby="end-unlocks-title">
+      <h2 id="end-unlocks-title" className="end-section-title">
+        Unlocked
+      </h2>
+      <ul>
+        {items.map((item) => (
+          <li key={item.key}>
+            <span className="end-unlock-kind">{item.kind}</span> {item.name}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Report({ game, report }: { game: GameState; report: MatchReport }) {
   return (
     <div className={`end-report is-${report.kind}`}>
@@ -85,6 +129,7 @@ function Report({ game, report }: { game: GameState; report: MatchReport }) {
         </div>
         <aside className="end-side">
           <ScoreCard report={report} />
+          <UnlockNotices game={game} />
           {report.tips.length > 0 && (
             <section className="end-tips card" aria-labelledby="end-tips-title">
               <h2 id="end-tips-title" className="end-section-title">

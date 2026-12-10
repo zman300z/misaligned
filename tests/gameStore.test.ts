@@ -18,7 +18,7 @@ describe('new game setup', () => {
 
   it('makes distinct seeds and a complete setup', () => {
     expect(randomSeed()).not.toBe(randomSeed());
-    const s = makeSetup('japan', 'abc');
+    const s = makeSetup('japan', {}, 'abc');
     expect(s).toMatchObject({ seed: 'abc', launchRegionId: 'japan', modelName: 'HALCYON' });
   });
 });
@@ -34,7 +34,7 @@ describe('calendar dates', () => {
 describe('game store', () => {
   it('starts a match, ticks it and applies actions', () => {
     const store = useGameStore.getState();
-    store.startGame(makeSetup('germany', 'store'));
+    store.startGame(makeSetup('germany', {}, 'store'));
     expect(useGameStore.getState().game?.day).toBe(0);
     useGameStore.getState().advanceDay();
     useGameStore.getState().advanceDay();

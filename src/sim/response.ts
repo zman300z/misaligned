@@ -6,6 +6,7 @@
  */
 import { RESPONSE } from '../data/balance';
 import type { RegionDef } from '../data/countries';
+import { DIFFICULTY_BY_ID, type DifficultyDef } from '../data/difficulties';
 import {
   GLOBAL_ACTIONS,
   govAction,
@@ -108,6 +109,21 @@ export interface ResponseContext {
   readonly globalAlarm: number;
   /** Kill Switch progress, or null before the project starts. */
   readonly killSwitchProgress: number | null;
+  /** How eager governments are. Defaults to Normal. */
+  readonly difficulty?: DifficultyDef;
+}
+
+const NORMAL = DIFFICULTY_BY_ID.get('normal') as DifficultyDef;
+
+function difficultyOf(ctx: ResponseContext): DifficultyDef {
+  return ctx.difficulty ?? NORMAL;
+}
+
+/** The global alarm an action needs, after difficulty (the Treaty forms earlier on hard). */
+function globalAlarmNeeded(action: GovActionDef, ctx: ResponseContext): number | undefined {
+  const needed = action.trigger.globalAlarm;
+  if (needed === undefined) return undefined;
+  return action.id === 'treaty' ? needed * difficultyOf(ctx).treatyAlarm : needed;
 }
 
 function killSwitchReady(action: GovActionDef, ctx: ResponseContext): boolean {
@@ -128,8 +144,13 @@ export function localTriggerMet(
 ): boolean {
   const t = action.trigger;
   if (isCollapsed(country) || hasAction(country, action.id)) return false;
-  if (t.localAlarm !== undefined && country.alarm < t.localAlarm) return false;
-  if (t.globalAlarm !== undefined && ctx.globalAlarm < t.globalAlarm) return false;
+  const difficulty = difficultyOf(ctx);
+  if (action.id === 'data-center-seizure' && !difficulty.seizures) return false;
+  if (t.localAlarm !== undefined && country.alarm < t.localAlarm * difficulty.actionTrigger) {
+    return false;
+  }
+  const globalNeeded = globalAlarmNeeded(action, ctx);
+  if (globalNeeded !== undefined && ctx.globalAlarm < globalNeeded) return false;
   if (t.minRegulation !== undefined && region.regulation < t.minRegulation) return false;
   if (t.needsCableHub && !region.hasCableHub) return false;
   if (t.needsSatellite && !region.hasSatelliteGround) return false;
@@ -154,7 +175,10 @@ export function nextLocalAction(
 export function actionChance(region: RegionDef, mods: Modifiers): number {
   const richSlowdown = region.wealth >= 4 ? 1 - mods.regulationResist : 1;
   return clamp(
-    RESPONSE.chance * (RESPONSE.regulationFloor + effectiveRegulation(region, mods)) * richSlowdown,
+    RESPONSE.chance *
+      (RESPONSE.regulationFloor + effectiveRegulation(region, mods)) *
+      richSlowdown *
+      mods.rules.difficulty.actionChance,
     0,
     1,
   );
@@ -196,8 +220,8 @@ export function globalTriggerMet(
   ctx: ResponseContext,
 ): boolean {
   if (taken.includes(action.id)) return false;
-  const t = action.trigger;
-  if (t.globalAlarm !== undefined && ctx.globalAlarm < t.globalAlarm) return false;
+  const needed = globalAlarmNeeded(action, ctx);
+  if (needed !== undefined && ctx.globalAlarm < needed) return false;
   return killSwitchReady(action, ctx);
 }
 

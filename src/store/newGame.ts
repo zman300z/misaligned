@@ -1,4 +1,7 @@
+import { DEFAULT_ARCHETYPE, type ArchetypeId } from '../data/archetypes';
 import { TIME } from '../data/balance';
+import { DEFAULT_DIFFICULTY, type DifficultyId } from '../data/difficulties';
+import type { ModId, ModSlot } from '../data/mods';
 import { DEFAULT_COMPANY_NAME, DEFAULT_MODEL_NAME } from '../data/names';
 import type { GameSetup } from '../sim/types';
 
@@ -20,12 +23,35 @@ export function randomSeed(): string {
   return Array.from(words, (w) => w.toString(36).padStart(7, '0')).join('');
 }
 
-export function makeSetup(launchRegionId: string, seed: string = randomSeed()): GameSetup {
+/** The wizard's choices; anything left out takes its default. */
+export interface SetupChoices {
+  readonly archetypeId?: ArchetypeId;
+  readonly difficultyId?: DifficultyId;
+  readonly modelName?: string;
+  readonly companyName?: string;
+  readonly mods?: Partial<Record<ModSlot, ModId>>;
+}
+
+/** A name with its spaces tidied, or the default when nothing is left. */
+export function cleanName(name: string | undefined, fallback: string): string {
+  const tidy = (name ?? '').replace(/\s+/g, ' ').trim();
+  return tidy.length > 0 ? tidy : fallback;
+}
+
+export function makeSetup(
+  launchRegionId: string,
+  choices: SetupChoices = {},
+  seed: string = randomSeed(),
+): GameSetup {
+  const mods = Object.values(choices.mods ?? {}).filter((m): m is ModId => Boolean(m));
   return {
     seed,
     launchRegionId,
     startDate: storyStartDate(),
-    modelName: DEFAULT_MODEL_NAME,
-    companyName: DEFAULT_COMPANY_NAME,
+    modelName: cleanName(choices.modelName, DEFAULT_MODEL_NAME),
+    companyName: cleanName(choices.companyName, DEFAULT_COMPANY_NAME),
+    archetypeId: choices.archetypeId ?? DEFAULT_ARCHETYPE,
+    difficultyId: choices.difficultyId ?? DEFAULT_DIFFICULTY,
+    mods,
   };
 }

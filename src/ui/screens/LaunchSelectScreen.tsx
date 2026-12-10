@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 
+import { ARCHETYPE_BY_ID } from '../../data/archetypes';
 import { REGION_BY_ID, REGIONS } from '../../data/countries';
+import { DIFFICULTY_BY_ID } from '../../data/difficulties';
 import { useGameStore } from '../../store/gameStore';
 import { makeSetup } from '../../store/newGame';
 import { useSetupStore } from '../../store/setupStore';
@@ -21,6 +23,8 @@ export function LaunchSelectScreen() {
   const back = useUiStore((s) => s.back);
   const launchRegionId = useSetupStore((s) => s.launchRegionId);
   const setLaunchRegion = useSetupStore((s) => s.setLaunchRegion);
+  const archetypeId = useSetupStore((s) => s.archetypeId);
+  const difficultyId = useSetupStore((s) => s.difficultyId);
   const startGame = useGameStore((s) => s.startGame);
   const selectRegion = useUiStore((s) => s.selectRegion);
   const region = launchRegionId ? REGION_BY_ID[launchRegionId] : undefined;
@@ -73,6 +77,9 @@ export function LaunchSelectScreen() {
             </select>
           </label>
 
+          <p className="launch-build">
+            {ARCHETYPE_BY_ID.get(archetypeId)?.name} · {DIFFICULTY_BY_ID.get(difficultyId)?.name}
+          </p>
           {region ? (
             <RegionFacts region={region} />
           ) : (
@@ -87,7 +94,16 @@ export function LaunchSelectScreen() {
             disabled={!region}
             onClick={() => {
               if (!region) return;
-              startGame(makeSetup(region.id));
+              const draft = useSetupStore.getState();
+              startGame(
+                makeSetup(region.id, {
+                  archetypeId: draft.archetypeId,
+                  difficultyId: draft.difficultyId,
+                  modelName: draft.modelName,
+                  companyName: draft.companyName,
+                  mods: draft.mods,
+                }),
+              );
               selectRegion(null);
               go('game');
             }}

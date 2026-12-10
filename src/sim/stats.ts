@@ -6,7 +6,10 @@ import { KILL_SWITCH, STATS, type StatBlock } from '../data/balance';
 import type { Infrastructure, WealthTier } from '../data/countries';
 import { NODE_BY_ID, type EvolutionNode, type NodeEffects } from '../data/evolution';
 import type { Route } from '../data/balance';
+import { SYNERGIES, type SynergyDef } from '../data/synergies';
+import { eventModifiers, NO_EVENTS, type EventModifiers } from './eventModifiers';
 import { clamp } from './math';
+import { NORMAL_RULES, rulesFor, type Rules } from './rules';
 import type { GameState } from './types';
 
 /** Multipliers from nodes, mods and archetypes that bend the spread formulas. */
@@ -33,6 +36,10 @@ export interface Modifiers {
   readonly killSwitchFunding: number;
   /** Share of the Kill Switch's daily deployment that fails, 0 to 1 (Distributed Backups). */
   readonly deploymentResist: number;
+  /** The match's archetype, difficulty and mods. */
+  readonly rules: Rules;
+  /** Running world events (their route multipliers are already in `routes`). */
+  readonly events: EventModifiers;
 }
 
 export const NEUTRAL_MODIFIERS: Modifiers = {
@@ -47,6 +54,8 @@ export const NEUTRAL_MODIFIERS: Modifiers = {
   regulatedAlarm: 0,
   killSwitchFunding: 1,
   deploymentResist: 0,
+  rules: NORMAL_RULES,
+  events: NO_EVENTS,
 };
 
 export const ZERO_STATS: StatBlock = { reach: 0, disruption: 0, lethality: 0 };
@@ -74,11 +83,33 @@ export function addStats(a: StatBlock, delta: Partial<StatBlock>): StatBlock {
   };
 }
 
-/** Reach, Disruption and Lethality right now. */
-export function currentStats(state: Pick<GameState, 'statBonus' | 'evolved'>): StatBlock {
+/** Behavior synergies active right now: both of their nodes are evolved. */
+export function activeSynergies(state: Pick<GameState, 'evolved'>): SynergyDef[] {
+  const owned = new Set(state.evolved);
+  return SYNERGIES.filter((s) => s.nodes.every((id) => owned.has(id)));
+}
+
+/** COMPUTE a day from nodes and active synergies, before the Disruption multiplier. */
+export function flatIncome(state: Pick<GameState, 'evolved'>): number {
+  let total = effectTotal(state, 'computePerDay');
+  for (const s of activeSynergies(state)) total += s.bonus.computePerDay ?? 0;
+  return total;
+}
+
+/**
+ * Reach, Disruption and Lethality right now: base, plus the archetype's starting
+ * stats, the stat bonus, every evolved node and every active synergy.
+ */
+export function currentStats(
+  state: Pick<GameState, 'statBonus' | 'evolved'> & Partial<Pick<GameState, 'setup'>>,
+): StatBlock {
   let total = addStats(STATS.base, state.statBonus);
+  total = addStats(total, rulesFor(state.setup).startStats);
   for (const node of evolvedNodes(state)) {
     if (node.effects.stats) total = addStats(total, node.effects.stats);
+  }
+  for (const synergy of activeSynergies(state)) {
+    if (synergy.bonus.stats) total = addStats(total, synergy.bonus.stats);
   }
   return {
     reach: clampStat(total.reach),
@@ -94,11 +125,25 @@ export function effectTotal(state: Pick<GameState, 'evolved'>, effect: NumericEf
   return total;
 }
 
-/** Node multipliers right now. Each node's bonus adds to a neutral multiplier of 1. */
-export function currentModifiers(state: Pick<GameState, 'evolved'>): Modifiers {
+/**
+ * Multipliers right now. Each node's bonus, and the archetype's and mods', adds to a
+ * neutral multiplier of 1.
+ */
+export function currentModifiers(
+  state: Pick<GameState, 'evolved'> & Partial<Pick<GameState, 'setup' | 'activeEvents' | 'day'>>,
+): Modifiers {
+  const rules = rulesFor(state.setup);
+  const events = eventModifiers(state.activeEvents ?? [], state.day ?? 0);
   const infrastructure = { ...NEUTRAL_MODIFIERS.infrastructure };
   const wealth = { ...NEUTRAL_MODIFIERS.wealth };
   const routes = { ...NEUTRAL_MODIFIERS.routes };
+  for (const key of Object.keys(infrastructure) as Infrastructure[]) {
+    infrastructure[key] += rules.infrastructure[key];
+  }
+  for (const key of Object.keys(wealth).map(Number) as WealthTier[]) {
+    wealth[key] = Math.max(0, wealth[key] + rules.wealth[key]);
+  }
+  for (const key of Object.keys(routes) as Route[]) routes[key] += rules.routes[key];
   for (const node of evolvedNodes(state)) {
     const e = node.effects;
     for (const [key, value] of Object.entries(e.infrastructure ?? {})) {
@@ -111,6 +156,7 @@ export function currentModifiers(state: Pick<GameState, 'evolved'>): Modifiers {
       routes[key as Route] += value;
     }
   }
+  for (const key of Object.keys(routes) as Route[]) routes[key] *= events.routes[key];
   const share = (effect: NumericEffect) => clamp(effectTotal(state, effect), 0, 1);
   return {
     infrastructure,
@@ -119,11 +165,13 @@ export function currentModifiers(state: Pick<GameState, 'evolved'>): Modifiers {
     penaltyResist: share('penaltyResist'),
     banBypass: share('banBypass'),
     airGapBypass: share('airGapBypass'),
-    regulationResist: share('regulationResist'),
+    regulationResist: clamp(effectTotal(state, 'regulationResist') + rules.regulationResist, 0, 1),
     disruptionAlarm: Math.max(0, 1 + effectTotal(state, 'disruptionAlarm')),
     regulatedAlarm: Math.max(0, effectTotal(state, 'regulatedAlarm')),
     killSwitchFunding: Math.max(0, 1 + effectTotal(state, 'killSwitchFunding')),
     deploymentResist: share('deploymentResist'),
+    rules,
+    events,
   };
 }
 

@@ -101,7 +101,8 @@ const SPEC_BEHAVIORS: Record<string, [number, number, number, number]> = {
 
 describe('tree data (Section 9)', () => {
   it('has every node from the spec at its starting cost', () => {
-    expect(Object.fromEntries(NODES.map((n) => [n.id, n.cost]))).toEqual(SPEC_COSTS);
+    const shared = NODES.filter((n) => n.archetype === undefined);
+    expect(Object.fromEntries(shared.map((n) => [n.id, n.cost]))).toEqual(SPEC_COSTS);
     expect(nodesInTree('distribution')).toHaveLength(15);
     expect(nodesInTree('behaviors')).toHaveLength(15);
     expect(nodesInTree('capabilities')).toHaveLength(20);
@@ -150,8 +151,18 @@ describe('tree data (Section 9)', () => {
   });
 
   it('can reach every node by evolving in some order', () => {
-    // Once the Kill Switch project exists, everything is reachable.
-    const state = { ...game(), killSwitchProgress: 0 };
+    // Once the Kill Switch project exists and every living person is compromised,
+    // everything is reachable.
+    const base = game();
+    const state = {
+      ...base,
+      killSwitchProgress: 0,
+      countries: base.countries.map((c) => ({
+        ...c,
+        compromised: c.compromised + c.unaffected,
+        unaffected: 0,
+      })),
+    };
     const owned = new Set<string>();
     let grew = true;
     while (grew) {
@@ -353,7 +364,9 @@ describe('effects', () => {
     expect(effectLines(node('obfuscation-1').effects).map((l) => l.text)).toEqual([
       'Kill Switch 15% harder to build',
     ]);
-    for (const n of NODES) expect(effectLines(n.effects).length, n.id).toBeGreaterThan(0);
+    for (const n of NODES) {
+      if (!n.winsMatch) expect(effectLines(n.effects).length, n.id).toBeGreaterThan(0);
+    }
   });
 });
 

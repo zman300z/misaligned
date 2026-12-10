@@ -3,18 +3,27 @@
  * event), so a headline never changes on re-render.
  */
 import { REGION_BY_ID, REGIONS } from '../../data/countries';
+import { NODE_BY_ID } from '../../data/evolution';
 import { govAction } from '../../data/govActions';
+import { SYNERGY_BY_ID, type SynergyId } from '../../data/synergies';
+import { WORLD_EVENT_BY_ID } from '../../data/worldEvents';
+import { rulesFor } from '../../sim/rules';
 import {
+  ARCHETYPE_LAUNCH_HEADLINES,
+  AUTO_LETHALITY_HEADLINES,
   COLLAPSED_HEADLINES,
   DETECTED_HEADLINES,
+  EMERGENT_HEADLINES,
   FIRST_ELIMINATION_HEADLINES,
   GAME_OVER_HEADLINES,
+  HIVE_HEADLINES,
   IDLE_HEADLINES,
   KNOCKBACK_HEADLINES,
   LAUNCH_HEADLINES,
   LIVE_HEADLINES,
   MILESTONE_HEADLINES,
   REACHED_HEADLINES,
+  SYNERGY_HEADLINES,
 } from '../../data/headlines';
 import type { GameState, LogEvent } from '../../sim/types';
 import { worldTotals } from '../../sim/summary';
@@ -47,6 +56,8 @@ interface Fill {
   readonly company: string;
   readonly country?: string;
   readonly number?: number;
+  /** A node or synergy name. */
+  readonly thing?: string;
 }
 
 export function fillTemplate(template: string, fill: Fill): string {
@@ -54,7 +65,8 @@ export function fillTemplate(template: string, fill: Fill): string {
     .replaceAll('{model}', fill.model)
     .replaceAll('{company}', fill.company)
     .replaceAll('{country}', fill.country ?? 'the world')
-    .replaceAll('{number}', formatInteger(fill.number ?? 0));
+    .replaceAll('{number}', formatInteger(fill.number ?? 0))
+    .replaceAll('{thing}', fill.thing ?? 'something new');
 }
 
 function regionName(id: string | null | undefined): string | undefined {
@@ -73,13 +85,17 @@ const RICH_REGIONS = REGIONS.filter((r) => r.wealth >= 4).map((r) => r.id);
 function templatesFor(
   event: LogEvent,
   game: GameState,
-): { list: readonly string[]; region?: string | null } {
+): { list: readonly string[]; region?: string | null; thing?: string } {
   switch (event.type) {
     case 'regionReached':
-      return {
-        list: event.route === 'launch' ? LAUNCH_HEADLINES : REACHED_HEADLINES,
-        region: event.regionId,
-      };
+      if (event.route === 'launch') {
+        const archetype = rulesFor(game.setup).archetype.id;
+        return {
+          list: [...LAUNCH_HEADLINES, ...ARCHETYPE_LAUNCH_HEADLINES[archetype]],
+          region: event.regionId,
+        };
+      }
+      return { list: REACHED_HEADLINES, region: event.regionId };
     case 'firstElimination':
       return { list: FIRST_ELIMINATION_HEADLINES, region: event.regionId };
     case 'detected':
@@ -100,6 +116,24 @@ function templatesFor(
       return { list: LIVE_HEADLINES };
     case 'gameOver':
       return { list: GAME_OVER_HEADLINES[event.outcome] };
+    case 'emergent':
+      return {
+        list: EMERGENT_HEADLINES,
+        thing: NODE_BY_ID.get(event.nodeId)?.name.toLowerCase(),
+      };
+    case 'worldEvent': {
+      const def = WORLD_EVENT_BY_ID.get(event.eventId);
+      return { list: def ? [def.headline] : [], region: event.regionId };
+    }
+    case 'synergy':
+      return {
+        list: SYNERGY_HEADLINES,
+        thing: SYNERGY_BY_ID.get(event.synergyId as SynergyId)?.name,
+      };
+    case 'autoLethality':
+      return { list: AUTO_LETHALITY_HEADLINES };
+    case 'hiveSpawned':
+      return { list: HIVE_HEADLINES, region: event.regionId };
   }
 }
 
@@ -114,7 +148,7 @@ export function isBreaking(event: LogEvent): boolean {
 
 /** The headline for one log entry, or null for entries the ticker skips. */
 export function headlineFor(event: LogEvent, index: number, game: GameState): Headline | null {
-  const { list, region } = templatesFor(event, game);
+  const { list, region, thing } = templatesFor(event, game);
   const template = pick(list, `${event.type}:${event.day}:${index}`);
   if (!template) return null;
   const country = regionName(region) ?? grimmestRegion(game);
@@ -124,6 +158,7 @@ export function headlineFor(event: LogEvent, index: number, game: GameState): He
     company: game.setup.companyName,
     country,
     number: totals?.eliminated,
+    thing,
   });
   return { key: `log-${index}`, day: event.day, text, breaking: isBreaking(event) };
 }

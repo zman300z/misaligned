@@ -3,15 +3,21 @@
  * never modified. All randomness comes from the RNG state stored in GameState, so a
  * seed plus the list of actions replays a match exactly.
  */
+import { DEFENSE } from '../data/archetypes';
 import { ALARM, ECONOMY, LAUNCH, LEAKS } from '../data/balance';
 import { REGIONS, type RegionDef } from '../data/countries';
 import { NODE_BY_ID } from '../data/evolution';
+import { newAchievements } from './achievements';
 import { decaySpike, detectionCause, globalAlarmLevel, updateLocalAlarms } from './alarm';
 import { shouldCollapse } from './collapse';
 import { rollCrossings } from './crossing';
+import { checkSafetyConstraint, firstLethalityDay, lethalityInterval } from './defense';
 import { bubbleValue, newRegionBonus, passiveIncome, updateBubbles, updateLeaks } from './economy';
 import { eliminations } from './eliminations';
+import { rollEmergent } from './emergent';
+import { isRunning } from './eventModifiers';
 import { checkEvolve, checkRollBack, seedConnected } from './evolution';
+import { canDirect, updateHives } from './hives';
 import {
   dailyProgress,
   deployed,
@@ -26,10 +32,19 @@ import { clamp } from './math';
 import { checkOutcome } from './outcome';
 import { OPEN_ROUTES, refreshResponse, takeGlobalActions, takeLocalActions } from './response';
 import { Rng } from './rng';
+import { rulesFor } from './rules';
 import { internalSpread } from './spread';
-import { addStats, currentModifiers, currentStats, effectTotal, ZERO_STATS } from './stats';
+import {
+  activeSynergies,
+  addStats,
+  currentModifiers,
+  currentStats,
+  flatIncome,
+  ZERO_STATS,
+} from './stats';
 import { historyPoint, worldTotals } from './summary';
 import type { CountryState, GameAction, GameSetup, GameState, LogEvent, SimEvent } from './types';
+import { rollWorldEvent } from './worldEvents';
 
 export function createGame(setup: GameSetup, regions: readonly RegionDef[] = REGIONS): GameState {
   if (!regions.some((r) => r.id === setup.launchRegionId)) {
@@ -62,14 +77,19 @@ export function createGame(setup: GameSetup, regions: readonly RegionDef[] = REG
     fromId: null,
     compute: 0,
   };
+  const rules = rulesFor(setup);
+  // The Rogue Research Model's own lab notices it on Day 0.
+  const lab = rules.archetype.rules.startsDetected === true;
+  const detected: LogEvent[] = lab ? [{ type: 'detected', day: 0, cause: 'lab' }] : [];
+  const progress = lab ? 0 : null;
   return {
-    version: 1,
+    version: 2,
     setup,
     rng: Rng.fromSeed(setup.seed).getState(),
     day: 0,
     statBonus: ZERO_STATS,
     countries,
-    compute: ECONOMY.startingCompute,
+    compute: ECONOMY.startingCompute + rules.startingCompute,
     computeEarned: 0,
     computeSpent: 0,
     evolved: [],
@@ -80,14 +100,30 @@ export function createGame(setup: GameSetup, regions: readonly RegionDef[] = REG
     leaksCollected: 0,
     globalAlarm: 0,
     alarmSpike: 0,
-    detection: null,
-    killSwitchProgress: null,
+    detection: lab
+      ? {
+          day: 0,
+          cause: 'lab',
+          regionsReached: 1,
+          stats: currentStats({ statBonus: ZERO_STATS, evolved: [], setup }),
+        }
+      : null,
+    killSwitchProgress: progress,
     killSwitchLiveDay: null,
     globalActions: [],
     outcome: null,
-    history: [historyPoint(0, countries, 0, null, 0)],
-    log: [launch],
-    events: [launch],
+    history: [historyPoint(0, countries, 0, progress, 0)],
+    log: [launch, ...detected],
+    events: [launch, ...detected],
+    emergent: [],
+    worldEvents: [],
+    activeEvents: [],
+    synergies: [],
+    achievements: [],
+    safetyConstraints: 0,
+    nextLethalityDay: firstLethalityDay({ setup }),
+    hives: [],
+    nextHiveId: 0,
   };
 }
 
@@ -103,6 +139,11 @@ function isLogEvent(event: SimEvent): event is LogEvent {
     case 'killSwitchKnockback':
     case 'killSwitchLive':
     case 'gameOver':
+    case 'emergent':
+    case 'worldEvent':
+    case 'synergy':
+    case 'autoLethality':
+    case 'hiveSpawned':
       return true;
     default:
       return false;
@@ -112,6 +153,29 @@ function isLogEvent(event: SimEvent): event is LogEvent {
 function withLog(log: readonly LogEvent[], events: readonly SimEvent[]): readonly LogEvent[] {
   const added = events.filter(isLogEvent);
   return added.length > 0 ? [...log, ...added] : log;
+}
+
+/**
+ * Records Behavior synergies that just became active and achievements just earned,
+ * adding their events to the state's events and log.
+ */
+function discover(state: GameState): GameState {
+  const day = state.day;
+  const events: SimEvent[] = [];
+  let synergies = state.synergies;
+  for (const s of activeSynergies(state)) {
+    if (synergies.includes(s.id)) continue;
+    synergies = [...synergies, s.id];
+    events.push({ type: 'synergy', day, synergyId: s.id });
+  }
+  let next = synergies === state.synergies ? state : { ...state, synergies };
+  const earned = newAchievements(next);
+  if (earned.length > 0) {
+    next = { ...next, achievements: [...next.achievements, ...earned] };
+    for (const id of earned) events.push({ type: 'achievement', day, achievementId: id });
+  }
+  if (events.length === 0) return next;
+  return { ...next, events: [...next.events, ...events], log: withLog(next.log, events) };
 }
 
 /**
@@ -126,13 +190,15 @@ function withLog(log: readonly LogEvent[], events: readonly SimEvent[]): readonl
  * 6. new government actions
  * 7. Kill Switch research, milestones and going live
  * 8. COMPUTE income, Compute Node and Leak bubbles
- * 9. win or loss
+ * 9. world events, emergent behaviors, Defense Contract AI's Lethality
+ * 10. win or loss, then synergies and achievements
  */
 export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS): GameState {
   if (state.outcome) return state;
   const rng = Rng.fromState(state.rng);
   const stats = currentStats(state);
   const mods = currentModifiers(state);
+  const rules = mods.rules;
   const day = state.day + 1;
   const events: SimEvent[] = [];
   const liveDay = state.killSwitchLiveDay;
@@ -165,6 +231,11 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
       patch,
     };
   });
+
+  // 2b. Swarm Robotics drone hives.
+  const swarm = updateHives(state, day, countries, stats, rules, rng);
+  countries = swarm.countries;
+  events.push(...swarm.events);
 
   // 3. Crossings between regions, also rolled from the start-of-day numbers.
   let earned = 0;
@@ -223,7 +294,12 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
   let progress = state.killSwitchProgress;
   if (!detection) {
     const totals = worldTotals(countries);
-    const cause = detectionCause(globalAlarm, stats, totals.eliminated > 0);
+    const cause = detectionCause(
+      globalAlarm,
+      stats,
+      totals.eliminated > 0,
+      rules.difficulty.detectionThreshold,
+    );
     if (cause) {
       detection = { day, cause, regionsReached: totals.regionsReached, stats };
       progress = 0;
@@ -234,7 +310,7 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
   }
 
   // 6. Government actions.
-  const responseCtx = { globalAlarm, killSwitchProgress: progress };
+  const responseCtx = { globalAlarm, killSwitchProgress: progress, difficulty: rules.difficulty };
   const local = takeLocalActions(day, regions, countries, mods, responseCtx, rng);
   const global = takeGlobalActions(day, local.countries, state.globalActions, responseCtx, rng);
   countries = global.countries;
@@ -247,6 +323,7 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
     stats,
     mods,
     globalActions: global.taken,
+    daysResearching: detection ? day - detection.day : 0,
   };
   // Research starts the day after detection, so the alert reads a clean 0%.
   if (progress !== null && state.killSwitchProgress !== null && killSwitchLiveDay === null) {
@@ -264,8 +341,7 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
   }
 
   // 8. COMPUTE: passive income from the end-of-day numbers, then bubbles.
-  earned += passiveIncome(regions, countries, stats, effectTotal(state, 'computePerDay'));
-  const computeEarned = state.computeEarned + earned;
+  earned += passiveIncome(regions, countries, stats, flatIncome(state), rules) * mods.events.income;
   const compute = updateBubbles(
     state.bubbles,
     state.nextBubbleId,
@@ -275,6 +351,7 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
     countries,
     stats,
     rng,
+    rules,
   );
   const researching = progress !== null && killSwitchLiveDay === null;
   const leaks = updateLeaks(
@@ -290,19 +367,72 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
     rng,
   );
 
-  // 9. Win or loss.
+  // 9. A world event, maybe.
+  let bubbles = leaks.bubbles;
+  let nextBubbleId = leaks.nextBubbleId;
+  let activeEvents = state.activeEvents.filter((a) => isRunning(a, day));
+  let worldEvents = state.worldEvents;
+  const fired = rollWorldEvent(
+    {
+      day,
+      state: { ...state, killSwitchLiveDay },
+      progress,
+      globalAlarm,
+      countries,
+      regions,
+    },
+    bubbles,
+    nextBubbleId,
+    rng,
+  );
+  if (fired) {
+    countries = fired.countries;
+    earned += fired.compute;
+    spike += fired.spike;
+    progress = fired.progress;
+    bubbles = fired.bubbles;
+    nextBubbleId = fired.nextBubbleId;
+    worldEvents = [...worldEvents, fired.eventId];
+    if (fired.active) activeEvents = [...activeEvents, fired.active];
+    events.push(...fired.events);
+  }
+
+  // An emergent behavior, maybe.
+  let evolved = state.evolved;
+  let emergent = state.emergent;
+  const learned = rollEmergent(state, rng);
+  if (learned) {
+    evolved = [...evolved, learned.id];
+    emergent = [...emergent, learned.id];
+    events.push({ type: 'emergent', day, nodeId: learned.id });
+  }
+
+  // Defense Contract AI: Lethality rises by itself.
+  let statBonus = state.statBonus;
+  let nextLethalityDay = state.nextLethalityDay;
+  if (nextLethalityDay !== null && day >= nextLethalityDay) {
+    statBonus = addStats(statBonus, { lethality: DEFENSE.step });
+    nextLethalityDay = day + lethalityInterval(state.safetyConstraints);
+    events.push({ type: 'autoLethality', day, lethality: statBonus.lethality });
+  }
+
+  // 10. Win or loss.
   const outcomeKind = checkOutcome(countries, killSwitchLiveDay !== null);
   if (outcomeKind) events.push({ type: 'gameOver', day, outcome: outcomeKind });
+  const computeEarned = state.computeEarned + earned;
 
-  return {
+  return discover({
     ...state,
     rng: rng.getState(),
     day,
+    statBonus,
     countries,
     compute: state.compute + earned,
     computeEarned,
-    bubbles: leaks.bubbles,
-    nextBubbleId: leaks.nextBubbleId,
+    evolved,
+    emergent,
+    bubbles,
+    nextBubbleId,
     globalAlarm,
     alarmSpike: spike,
     detection,
@@ -313,7 +443,12 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
     history: [...state.history, historyPoint(day, countries, computeEarned, progress, globalAlarm)],
     log: withLog(state.log, events),
     events,
-  };
+    worldEvents,
+    activeEvents,
+    nextLethalityDay,
+    hives: swarm.hives,
+    nextHiveId: swarm.nextHiveId,
+  });
 }
 
 function isFirstKill(event: LogEvent): boolean {
@@ -358,7 +493,13 @@ function evolve(state: GameState, nodeId: string, regions: readonly RegionDef[])
     events.push({ type: 'killSwitchKnockback', day: state.day, amount });
   }
 
-  return { ...next, log: withLog(next.log, events), events };
+  // The Merge: the Superintelligence's control ending.
+  if (node.winsMatch) {
+    next = { ...next, outcome: { kind: 'merge', day: state.day } };
+    events.push({ type: 'gameOver', day: state.day, outcome: 'merge' });
+  }
+
+  return discover({ ...next, log: withLog(next.log, events), events });
 }
 
 function collectBubble(state: GameState, bubbleId: number, auto: boolean): GameState {
@@ -378,7 +519,7 @@ function collectBubble(state: GameState, bubbleId: number, auto: boolean): GameS
       events: [{ type: 'leakCollected', day: state.day, bubble, research, compute: LEAKS.compute }],
     };
   }
-  const amount = bubbleValue(bubble, auto);
+  const amount = bubbleValue(bubble, auto, rulesFor(state.setup));
   return {
     ...state,
     compute: state.compute + amount,
@@ -409,10 +550,14 @@ export function applyAction(
     case 'rollBack': {
       const check = checkRollBack(state, action.nodeId);
       if (!check.ok) return state;
+      // Chaotic Weights: rolling back a Behavior refunds part of its base cost.
+      const node = NODE_BY_ID.get(action.nodeId);
+      const share = rulesFor(state.setup).rollBackRefund;
+      const refund = node?.tree === 'behaviors' ? Math.floor(node.cost * share) : 0;
       return {
         ...state,
-        compute: state.compute - check.cost,
-        computeSpent: state.computeSpent + check.cost,
+        compute: state.compute - check.cost + refund,
+        computeSpent: Math.max(0, state.computeSpent + check.cost - refund),
         evolved: state.evolved.filter((id) => id !== action.nodeId),
         rollbacks: state.rollbacks + 1,
         events: [{ type: 'rolledBack', day: state.day, nodeId: action.nodeId }],
@@ -462,6 +607,40 @@ export function applyAction(
         },
         log: withLog(state.log, [detected]),
         events: [detected],
+      };
+    }
+
+    case 'buySafetyConstraint': {
+      const check = checkSafetyConstraint(state);
+      if (!check.ok) return state;
+      const level = state.safetyConstraints + 1;
+      const done = level >= DEFENSE.maxConstraints;
+      const delay =
+        state.nextLethalityDay === null
+          ? null
+          : state.nextLethalityDay + DEFENSE.intervalPerConstraint;
+      return {
+        ...state,
+        compute: state.compute - check.cost,
+        computeSpent: state.computeSpent + check.cost,
+        safetyConstraints: level,
+        nextLethalityDay: done ? null : delay,
+        events: [{ type: 'safetyConstraint', day: state.day, level }],
+      };
+    }
+
+    case 'directHive': {
+      const hive = state.hives.find((h) => h.id === action.hiveId);
+      if (!hive || hive.targetId === action.targetId) return state;
+      if (action.targetId !== null && !canDirect(state, hive, action.targetId, regions)) {
+        return state;
+      }
+      return {
+        ...state,
+        hives: state.hives.map((h) => (h.id === hive.id ? { ...h, targetId: action.targetId } : h)),
+        events: [
+          { type: 'hiveDirected', day: state.day, hiveId: hive.id, targetId: action.targetId },
+        ],
       };
     }
   }

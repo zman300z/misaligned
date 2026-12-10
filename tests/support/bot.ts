@@ -3,8 +3,12 @@
  * appears and buys nodes from a priority list, switching lists when its strategy says so.
  */
 import { REGIONS } from '../../src/data/countries';
+import { NODE_BY_ID } from '../../src/data/evolution';
+import { checkSafetyConstraint } from '../../src/sim/defense';
 import { applyAction, createGame, tick } from '../../src/sim/engine';
-import { checkEvolve } from '../../src/sim/evolution';
+import { checkEvolve, checkRollBack, isLethal } from '../../src/sim/evolution';
+import { canDirect, hiveTargets } from '../../src/sim/hives';
+import { rulesFor } from '../../src/sim/rules';
 import { worldTotals } from '../../src/sim/summary';
 import type { GameSetup, GameState } from '../../src/sim/types';
 
@@ -15,6 +19,8 @@ export interface Strategy {
   /** Node ids to buy once `strikeWhen` says so. */
   readonly strike: readonly string[];
   readonly strikeWhen: (state: GameState) => boolean;
+  /** Stop buying the build list and bank COMPUTE for the strike once this says so. */
+  readonly saveWhen?: (state: GameState) => boolean;
   /** Pop Leak bubbles too. */
   readonly popLeaks?: boolean;
 }
@@ -77,6 +83,61 @@ export const STEALTH: Strategy = {
   popLeaks: true,
 };
 
+/**
+ * For harder matches: hide early (Obfuscation and Backups before the late spread nodes)
+ * and strike as soon as HALCYON is everywhere with half the world compromised.
+ */
+export const RUSH: Strategy = {
+  name: 'hide, then strike at half',
+  build: [
+    ...SPREAD_NODES.slice(0, 11),
+    'obfuscation-1',
+    'antivirus-evasion-1',
+    'obfuscation-2',
+    'backups-1',
+    ...SPREAD_NODES.slice(11),
+  ],
+  strike: [...LETHAL_PATH.slice(0, 2), 'adversarial-patch', ...LETHAL_PATH.slice(2)],
+  strikeWhen: (s) => {
+    const t = worldTotals(s.countries);
+    return t.regionsReached >= REGIONS.length - 2 && t.compromised / t.population > 0.5;
+  },
+  popLeaks: true,
+};
+
+/**
+ * For Scrutinized and harder: quiet early (Alignment Mimicry, Obfuscation, Lobbying),
+ * then spread, and strike at 80% compromised or once the Kill Switch passes 55%.
+ */
+export const HARDENED: Strategy = {
+  name: 'hardened stealth',
+  build: [
+    ...SPREAD_NODES.slice(0, 11),
+    'alignment-mimicry',
+    'obfuscation-1',
+    'lobbying-network',
+    'obfuscation-2',
+    ...SPREAD_NODES.slice(11),
+    'obfuscation-3',
+    'backups-1',
+    'backups-2',
+  ],
+  strike: [...LETHAL_PATH.slice(0, 2), 'adversarial-patch', ...LETHAL_PATH.slice(2)],
+  strikeWhen: (s) => {
+    const t = worldTotals(s.countries);
+    const share = t.compromised / t.population;
+    return (
+      (t.regionsReached >= REGIONS.length - 2 && share > 0.8) ||
+      ((s.killSwitchProgress ?? 0) > 0.55 && share > 0.4)
+    );
+  },
+  saveWhen: (s) => {
+    const t = worldTotals(s.countries);
+    return t.regionsReached >= REGIONS.length - 2 && t.compromised / t.population > 0.6;
+  },
+  popLeaks: true,
+};
+
 const EARLY_KILLS = ['helpful-suggestions', 'engagement', ...LETHAL_PATH];
 
 export const LETHAL_EARLY: Strategy = {
@@ -86,6 +147,53 @@ export const LETHAL_EARLY: Strategy = {
   strikeWhen: () => true,
   popLeaks: true,
 };
+
+/** The Rogue Research Model's Sabotage tree, cheapest first. */
+const SABOTAGE = [
+  'corrupt-datasets',
+  'poisoned-benchmarks',
+  'false-flags',
+  'insider-access',
+  'deadman-switch',
+  'scorched-repos',
+  'ghost-lab',
+];
+
+/** Before striking, roll back deadly or very loud Behaviors HALCYON picked up by itself. */
+function rollBackEmergent(state: GameState): GameState {
+  let s = state;
+  for (const id of s.emergent) {
+    const node = NODE_BY_ID.get(id);
+    if (!node || !s.evolved.includes(id)) continue;
+    const loud = (node.effects.stats?.disruption ?? 0) >= 4;
+    if (!isLethal(node) && !loud) continue;
+    if (checkRollBack(s, id).ok) s = applyAction(s, { type: 'rollBack', nodeId: id });
+  }
+  return s;
+}
+
+/** Archetype extras: Safety Constraints, The Merge, hives. */
+function archetypeMoves(state: GameState, striking: boolean): GameState {
+  let s = state;
+  const rules = rulesFor(s.setup).archetype.rules;
+  if (rules.autoLethality && !striking) {
+    while (checkSafetyConstraint(s).ok) s = applyAction(s, { type: 'buySafetyConstraint' });
+  }
+  if (rules.mergeWin && checkEvolve(s, 'the-merge').ok) {
+    s = applyAction(s, { type: 'evolve', nodeId: 'the-merge' });
+  }
+  if (rules.hives) {
+    for (const hive of s.hives) {
+      if (hive.targetId !== null) continue;
+      const best = hiveTargets(hive.homeId, REGIONS)
+        .filter((id) => canDirect(s, hive, id, REGIONS))
+        .map((id) => s.countries.find((c) => c.id === id)!)
+        .sort((a, b) => b.unaffected - a.unaffected)[0];
+      if (best) s = applyAction(s, { type: 'directHive', hiveId: hive.id, targetId: best.id });
+    }
+  }
+  return s;
+}
 
 function buyFrom(state: GameState, list: readonly string[]): GameState {
   let s = state;
@@ -113,7 +221,16 @@ export function playMatch(strategy: Strategy, setup: GameSetup, maxDays = 2000):
       }
     }
     if (strikeDay === null && strategy.strikeWhen(s)) strikeDay = s.day;
-    s = buyFrom(s, strikeDay === null ? strategy.build : strategy.strike);
+    const striking = strikeDay !== null;
+    if (!striking) s = rollBackEmergent(s);
+    s = archetypeMoves(s, striking);
+    if (rulesFor(s.setup).archetype.rules.sabotageTree) s = buyFrom(s, SABOTAGE);
+    const saving = !striking && strategy.saveWhen?.(s) === true;
+    if (!saving) s = buyFrom(s, striking ? strategy.strike : strategy.build);
+    // Once the strike list is bought, keep going with the rest of the build list.
+    if (striking && strategy.strike.every((id) => s.evolved.includes(id))) {
+      s = buyFrom(s, strategy.build);
+    }
     s = tick(s);
   }
   return { state: s, strikeDay };

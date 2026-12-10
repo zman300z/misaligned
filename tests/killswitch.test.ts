@@ -209,7 +209,8 @@ describe('win and loss', () => {
       { type: 'adjustStats', delta: { reach: 0, disruption: 0, lethality: 60 } },
       world,
     );
-    s = run(s, world, 200);
+    // World events and emergent behaviors can feed it a few more users along the way.
+    s = run(s, world, 500);
     expect(s.outcome?.kind).toBe('burnout');
     expect(s.countries[0]?.unaffected).toBeGreaterThan(0);
   });

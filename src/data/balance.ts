@@ -264,8 +264,54 @@ export const SCORE = {
   killSwitchPerPoint: 50,
   /** Efficiency bonus: max × (1 − COMPUTE spent / budget), never below 0. */
   efficiency: { max: 2000, budget: 800 },
-  /** Normal difficulty; the other levels arrive with M5. */
-  difficultyMultiplier: 1,
-  /** Lowest score for each medal on Normal. Any win earns at least Bronze. */
+  /**
+   * Lowest score for each medal, before the difficulty multiplier (difficulties.ts), so
+   * the thresholds scale with difficulty. Any win earns at least Bronze.
+   */
   medals: { bronze: 0, silver: 14_000, gold: 17_000, platinum: 20_000 },
+} as const;
+
+/** Section 7.8: Emergent Behaviors, the model learning things nobody asked for. */
+export const EMERGENT = {
+  /** Daily chance before the archetype, mods and Training Freeze. */
+  dailyChance: 0.006,
+  /** No emergent behaviors in the first days. */
+  graceDays: 10,
+  /** Weight of a candidate node: 1 / cost ^ this (cheap ones are likelier). */
+  costExponent: 1.5,
+  /** Extra weight multiplier for nodes that add Lethality: deadly ones are rare. */
+  lethalWeight: 0.15,
+} as const;
+
+/** Section 13.1: world events. */
+export const WORLD_EVENTS = {
+  /** No events before this day. */
+  firstDay: 12,
+  /** Daily chance of an event once the gap has passed. */
+  dailyChance: 0.06,
+  /** Days between events, at least. */
+  minGap: 9,
+} as const;
+
+/** Section 10: Swarm Robotics drone hives and the Resistance that hunts them. */
+export const HIVES = {
+  /** A hive grows in a region once this share of its people is dead... */
+  spawnShare: 0.12,
+  /** ...as long as fewer than this many hives exist. */
+  max: 8,
+  /** New hives start this strong. */
+  strength: 3,
+  maxStrength: 5,
+  /** A hive at home regains one strength every this many days. */
+  regrowDays: 12,
+  /** An attacking hive compromises this share of the target's unaffected people a day... */
+  convertShare: 0.012,
+  /** ...and kills this share of the target's living people a day, × strength / max. */
+  killShare: 0.004,
+  /** Local alarm added to the target each day of an attack. */
+  alarmPerDay: 1.5,
+  /** Daily chance the Resistance hits a hive: base + perAlarm × local alarm / 100. */
+  resistance: { base: 0.01, perAlarm: 0.06 },
+  /** The Resistance only forms where local alarm is at least this. */
+  resistanceAlarm: 30,
 } as const;
