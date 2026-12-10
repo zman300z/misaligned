@@ -11,7 +11,7 @@ import { markersFor, type Marker } from '../responseText';
 import { useGameStore } from '../../store/gameStore';
 import { ActionGlyph } from './actionIcons';
 import { getMapLayout } from './layout';
-import { useMapProjector } from './mapProjector';
+import { toScreen, useMapProjector } from './mapProjector';
 
 function sameMarkers(a: readonly Marker[], b: readonly Marker[]): boolean {
   return (
@@ -65,8 +65,7 @@ export function ResponseLayer() {
           const el = nodes.current.get(m.id);
           const anchor = layout.regionById.get(m.id)?.anchor;
           if (!el || !anchor) continue;
-          const x = anchor[0] * t.scale + t.tx;
-          const y = (anchor[1] + 9) * t.scale + t.ty;
+          const [x, y] = toScreen(t, [anchor[0], anchor[1] + 9], 30);
           el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
           el.dataset.placed = 'true';
         }

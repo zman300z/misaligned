@@ -13,7 +13,7 @@ import { useGameStore } from '../../store/gameStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Glyph } from '../evolution/icons';
 import { bubblePoint } from './bubblePosition';
-import { useMapProjector } from './mapProjector';
+import { toScreen, useMapProjector } from './mapProjector';
 
 const NO_BUBBLES: readonly Bubble[] = [];
 /** The last stretch of a bubble's life, when it blinks. */
@@ -45,8 +45,7 @@ export function BubbleLayer() {
         const button = buttons.current.get(bubble.id);
         const point = bubblePoint(bubble);
         if (button && point && t) {
-          const x = point[0] * t.scale + t.tx;
-          const y = point[1] * t.scale + t.ty;
+          const [x, y] = toScreen(t, point, 40);
           button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
           button.dataset.placed = 'true';
         }

@@ -11,7 +11,7 @@ import type { SimEvent } from '../../sim/types';
 import { bubblePoint } from './bubblePosition';
 import { MAP_COLORS } from './colors';
 import { getMapLayout, type Point } from './layout';
-import { useMapProjector, type MapTransform } from './mapProjector';
+import { toScreen, useMapProjector, type MapTransform } from './mapProjector';
 
 type ArcKind = 'land' | 'cable' | 'satellite' | 'launch';
 type EffectKind = ArcKind | 'pop';
@@ -157,15 +157,20 @@ function arcPoints(a: Point, b: Point, bow: number): Point[] {
  * arcs in map units; the second is the same arc shifted by a map width so the part
  * that runs off one edge comes back on the other.
  */
-function arcPaths(from: Point, to: Point, kind: ArcKind, mapWidth: number): Point[][] {
+/**
+ * The arc in map units. The map wraps around, so the arc's start moves by a whole
+ * world width when that is shorter: a cable from Japan to California crosses the
+ * Pacific instead of the whole map.
+ */
+function arcPath(from: Point, to: Point, kind: ArcKind, mapWidth: number): Point[] {
   const bow = kind === 'land' ? 0.18 : 0.28;
   const dx = to[0] - from[0];
-  if (kind === 'land' || Math.abs(dx) <= mapWidth / 2) return [arcPoints(from, to, bow)];
-  const shift = dx > 0 ? -mapWidth : mapWidth;
-  const wrappedTo: Point = [to[0] + shift, to[1]];
-  const wrappedFrom: Point = [from[0] - shift, from[1]];
-  return [arcPoints(from, wrappedTo, bow), arcPoints(wrappedFrom, to, bow)];
+  const shift = Math.abs(dx) <= mapWidth / 2 ? 0 : dx > 0 ? mapWidth : -mapWidth;
+  return arcPoints([from[0] + shift, from[1]], to, bow);
 }
+
+/** Margin for wrapping effects onto the visible copy of the world. */
+const WRAP_MARGIN = 80;
 
 function draw(
   ctx: CanvasRenderingContext2D,
@@ -175,9 +180,12 @@ function draw(
   mapWidth: number,
   reduceMotion: boolean,
 ) {
-  const toPx = (p: Point): Point => [p[0] * t.scale + t.tx, p[1] * t.scale + t.ty];
-
   for (const effect of effects) {
+    // Every point of one effect moves by the same whole number of world widths, onto
+    // the copy of the world where its destination is on screen.
+    const rawTo = effect.to[0] * t.scale + t.tx;
+    const shift = toScreen(t, effect.to, WRAP_MARGIN)[0] - rawTo;
+    const toPx = (p: Point): Point => [p[0] * t.scale + t.tx + shift, p[1] * t.scale + t.ty];
     const age = now - effect.start;
     if (effect.kind === 'pop') {
       drawPop(ctx, toPx(effect.to), age, reduceMotion, effect.color);
@@ -199,7 +207,7 @@ function draw(
       ctx.lineCap = 'round';
       ctx.setLineDash(style.dash);
       if (effect.kind === 'cable' && !reduceMotion) ctx.lineDashOffset = -age / 40;
-      for (const path of arcPaths(effect.from, effect.to, effect.kind, mapWidth)) {
+      for (const path of [arcPath(effect.from, effect.to, effect.kind, mapWidth)]) {
         const visible = Math.max(1, Math.round(progress * (path.length - 1)));
         ctx.beginPath();
         path.slice(0, visible + 1).forEach((p, i) => {

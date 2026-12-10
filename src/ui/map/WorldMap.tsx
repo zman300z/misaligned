@@ -12,10 +12,26 @@ import {
   type ReactNode,
 } from 'react';
 
+import { useReducedMotion } from 'framer-motion';
+
 import { MAP_COLORS } from './colors';
 import { getMapLayout, type RegionLayout } from './layout';
 import { MapProjectorContext, type MapProjector } from './mapProjector';
-import { centerOn, IDENTITY_VIEW, panBy, zoomAround, type View, type ViewLimits } from './view';
+import { decay, isStopped, releaseVelocity, type Sample } from './momentum';
+import {
+  centerOn,
+  clampView,
+  fitView,
+  fitZoom,
+  isCovered,
+  nearestX,
+  panBy,
+  visibleFrame,
+  zoomAround,
+  type Frame,
+  type View,
+  type ViewLimits,
+} from './view';
 
 export interface WorldMapProps {
   /** Fill color per region id. Regions not listed are drawn as plain land. Memoize this. */
@@ -49,15 +65,29 @@ const DRAG_THRESHOLD_PX = 5;
 const BUTTON_ZOOM = 1.6;
 const KEY_PAN = 60;
 const WHEEL_SENSITIVITY = 0.0016;
+/** Most zoom, as a multiple of the zoom that fits the whole world. */
 const MAX_ZOOM = 8;
 const ANIMATION_MS = 320;
+/** The world is drawn three times side by side, so dragging sideways never reaches an edge. */
+const COPIES = [-1, 0, 1] as const;
+/** How many recent pointer positions a drag keeps for its release velocity. */
+const MAX_SAMPLES = 12;
 
 interface Gesture {
   startX: number;
   startY: number;
   moved: boolean;
+  /** Two fingers touched at some point: no fling at the end. */
+  pinched: boolean;
   regionId: string | null;
   pinchDistance: number | null;
+  samples: Sample[];
+}
+
+interface Glide {
+  velocity: [number, number];
+  last: number;
+  frame: number;
 }
 
 function regionIdFromTarget(target: EventTarget | null): string | null {
@@ -98,16 +128,22 @@ export function WorldMap({
   children,
 }: WorldMapProps) {
   const layout = getMapLayout();
+  const reduceMotion = useReducedMotion() ?? false;
+  const [frame, setFrame] = useState<Frame>(() => visibleFrame(layout.width, layout.height, 0, 0));
   const limits: ViewLimits = useMemo(
-    () => ({ width: layout.width, height: layout.height, minZoom: 1, maxZoom: MAX_ZOOM }),
-    [layout],
+    () => ({ width: layout.width, height: layout.height, frame, maxZoom: MAX_ZOOM }),
+    [layout, frame],
   );
+  const limitsRef = useRef(limits);
+  useLayoutEffect(() => {
+    limitsRef.current = limits;
+  }, [limits]);
   const ids = useId();
   // React's ids contain colons, which are awkward inside url(#…) references.
   const oceanPatternId = `${ids.replace(/:/g, '')}-ocean`;
   const staticPatternId = `${ids.replace(/:/g, '')}-static`;
 
-  const [view, setView] = useState<View>(IDENTITY_VIEW);
+  const [view, setView] = useState<View>(() => fitView(limits));
   const [animating, setAnimating] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -120,6 +156,44 @@ export function WorldMap({
   const gesture = useRef<Gesture | null>(null);
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
   const animationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const glide = useRef<Glide | null>(null);
+  const measured = useRef(false);
+
+  // The visible part of the frame depends on the container's shape. The first real
+  // measurement fits the world to it; later resizes keep the view but re-clamp it.
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const measure = () => {
+      const { width, height } = container.getBoundingClientRect();
+      if (width <= 0 || height <= 0) return;
+      const next = visibleFrame(layout.width, layout.height, width, height);
+      setFrame((prev) =>
+        Math.abs(prev.width - next.width) < 0.01 && Math.abs(prev.height - next.height) < 0.01
+          ? prev
+          : next,
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [layout]);
+
+  useLayoutEffect(() => {
+    if (frame.width === layout.width && frame.height === layout.height && !measured.current) {
+      // Not measured yet (or exactly the map's shape): fitting is still right.
+      setView(fitView(limits));
+      return;
+    }
+    if (!measured.current) {
+      measured.current = true;
+      setView(fitView(limits));
+    } else {
+      setView((v) => clampView(v, limits));
+    }
+  }, [frame, layout, limits]);
 
   /** Client pixels to map-frame units (the SVG viewBox). */
   const toFrame = useCallback((clientX: number, clientY: number): [number, number] => {
@@ -142,27 +216,84 @@ export function WorldMap({
         const transform = getComputedStyle(viewport).transform;
         const m = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
         const box = container.getBoundingClientRect();
+        const scale = ctm.a * m.a;
         return {
-          scale: ctm.a * m.a,
+          scale,
           tx: ctm.a * m.e + ctm.e - box.left,
           ty: ctm.d * m.f + ctm.f - box.top,
+          period: layout.width * scale,
         };
       },
     }),
-    [],
+    [layout],
   );
 
   /** Client pixels per map-frame unit. */
   const frameScale = useCallback(() => svgRef.current?.getScreenCTM()?.a || 1, []);
 
-  const changeView = useCallback((update: (v: View) => View, animate: boolean) => {
-    clearTimeout(animationTimer.current);
-    setAnimating(animate);
-    if (animate) animationTimer.current = setTimeout(() => setAnimating(false), ANIMATION_MS);
-    setView(update);
+  const stopGlide = useCallback(() => {
+    if (glide.current) cancelAnimationFrame(glide.current.frame);
+    glide.current = null;
   }, []);
 
-  useEffect(() => () => clearTimeout(animationTimer.current), []);
+  /**
+   * Applies a view change. Instant changes are wrapped straight away (a jump by a
+   * whole world width looks identical). Animated ones take the short way around and
+   * are wrapped once the animation ends, so the transition never spins the world.
+   */
+  const changeView = useCallback(
+    (update: (v: View) => View, animate: boolean) => {
+      stopGlide();
+      clearTimeout(animationTimer.current);
+      setAnimating(animate);
+      if (animate) {
+        animationTimer.current = setTimeout(() => {
+          setAnimating(false);
+          setView((v) => clampView(v, limitsRef.current));
+        }, ANIMATION_MS);
+      }
+      setView((v) => {
+        const l = limitsRef.current;
+        const next = update(v);
+        if (!animate) return clampView(next, l);
+        const short = nearestX(next, v.x, l);
+        return isCovered(short, l) ? clampView(short, l, false) : clampView(next, l);
+      });
+    },
+    [stopGlide],
+  );
+
+  useEffect(
+    () => () => {
+      clearTimeout(animationTimer.current);
+      stopGlide();
+    },
+    [stopGlide],
+  );
+
+  /** Keeps the map gliding after a fling, slowing down until it stops. */
+  const startGlide = useCallback(
+    (velocity: [number, number]) => {
+      stopGlide();
+      const state: Glide = { velocity, last: performance.now(), frame: 0 };
+      const step = (now: number) => {
+        const dt = Math.min(64, now - state.last);
+        state.last = now;
+        const scale = svgRef.current?.getScreenCTM()?.a || 1;
+        const [vx, vy] = state.velocity;
+        setView((v) => panBy(v, (vx * dt) / scale, (vy * dt) / scale, limitsRef.current));
+        state.velocity = decay(state.velocity, dt);
+        if (isStopped(state.velocity)) {
+          glide.current = null;
+          return;
+        }
+        state.frame = requestAnimationFrame(step);
+      };
+      state.frame = requestAnimationFrame(step);
+      glide.current = state;
+    },
+    [stopGlide],
+  );
 
   // Wheel zoom needs a non-passive listener so the page doesn't scroll.
   useEffect(() => {
@@ -173,11 +304,11 @@ export function WorldMap({
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       const factor = Math.exp(-e.deltaY * unit * WHEEL_SENSITIVITY);
       const focus = toFrame(e.clientX, e.clientY);
-      changeView((v) => zoomAround(v, factor, focus, limits), false);
+      changeView((v) => zoomAround(v, factor, focus, limitsRef.current, false), false);
     };
     svg.addEventListener('wheel', onWheel, { passive: false });
     return () => svg.removeEventListener('wheel', onWheel);
-  }, [changeView, limits, toFrame]);
+  }, [changeView, toFrame]);
 
   const placeTooltip = useCallback(() => {
     const tip = tooltipRef.current;
@@ -198,19 +329,28 @@ export function WorldMap({
 
   const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Some pointers (synthetic ones, or a pen leaving range) can't be captured.
+    }
+    // Touching the map catches it mid-glide.
+    stopGlide();
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 1) {
       gesture.current = {
         startX: e.clientX,
         startY: e.clientY,
         moved: false,
+        pinched: false,
         regionId: regionIdFromTarget(e.target),
         pinchDistance: null,
+        samples: [{ t: performance.now(), x: e.clientX, y: e.clientY }],
       };
     } else if (gesture.current) {
       const [a, b] = [...pointers.current.values()];
       gesture.current.moved = true;
+      gesture.current.pinched = true;
       gesture.current.pinchDistance = a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null;
     }
   };
@@ -237,12 +377,14 @@ export function WorldMap({
       if (g.pinchDistance && distance > 0) {
         const focus = toFrame((a.x + b.x) / 2, (a.y + b.y) / 2);
         const factor = distance / g.pinchDistance;
-        changeView((v) => zoomAround(v, factor, focus, limits), false);
+        changeView((v) => zoomAround(v, factor, focus, limits, false), false);
       }
       g.pinchDistance = distance;
       return;
     }
 
+    g.samples.push({ t: performance.now(), x: e.clientX, y: e.clientY });
+    if (g.samples.length > MAX_SAMPLES) g.samples.shift();
     if (!g.moved) {
       if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < DRAG_THRESHOLD_PX) return;
       g.moved = true;
@@ -252,7 +394,7 @@ export function WorldMap({
     const scale = frameScale();
     const dx = (e.clientX - tracked.x) / scale;
     const dy = (e.clientY - tracked.y) / scale;
-    changeView((v) => panBy(v, dx, dy, limits), false);
+    changeView((v) => panBy(v, dx, dy, limits, false), false);
   };
 
   const endPointer = (e: PointerEvent<SVGSVGElement>, cancelled: boolean) => {
@@ -262,10 +404,16 @@ export function WorldMap({
     gesture.current = null;
     setDragging(false);
     if (!cancelled && g && !g.moved) onSelect?.(g.regionId);
+    if (!cancelled && g?.moved && !g.pinched && !reduceMotion) {
+      const velocity = releaseVelocity(g.samples, performance.now());
+      if (velocity) startGlide(velocity);
+    }
   };
 
+  const center: [number, number] = [frame.x + frame.width / 2, frame.y + frame.height / 2];
   const zoomAtCenter = (factor: number) =>
-    changeView((v) => zoomAround(v, factor, [limits.width / 2, limits.height / 2], limits), true);
+    changeView((v) => zoomAround(v, factor, center, limits, false), true);
+  const fitWorld = () => changeView(() => fitView(limits), true);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return;
@@ -280,19 +428,19 @@ export function WorldMap({
           zoomAtCenter(1 / BUTTON_ZOOM);
           return true;
         case '0':
-          changeView(() => IDENTITY_VIEW, true);
+          fitWorld();
           return true;
         case 'ArrowLeft':
-          changeView((v) => panBy(v, KEY_PAN, 0, limits), true);
+          changeView((v) => panBy(v, KEY_PAN, 0, limits, false), true);
           return true;
         case 'ArrowRight':
-          changeView((v) => panBy(v, -KEY_PAN, 0, limits), true);
+          changeView((v) => panBy(v, -KEY_PAN, 0, limits, false), true);
           return true;
         case 'ArrowUp':
-          changeView((v) => panBy(v, 0, KEY_PAN, limits), true);
+          changeView((v) => panBy(v, 0, KEY_PAN, limits, false), true);
           return true;
         case 'ArrowDown':
-          changeView((v) => panBy(v, 0, -KEY_PAN, limits), true);
+          changeView((v) => panBy(v, 0, -KEY_PAN, limits, false), true);
           return true;
         default:
           return false;
@@ -313,7 +461,7 @@ export function WorldMap({
       ref={containerRef}
       className={classes}
       role="group"
-      aria-label={`${label}. Drag to pan, scroll or use plus and minus to zoom.`}
+      aria-label={`${label}. Drag to pan around the world, scroll or use plus and minus to zoom.`}
       tabIndex={0}
       onKeyDown={onKeyDown}
     >
@@ -332,7 +480,7 @@ export function WorldMap({
         }}
         onDoubleClick={(e) => {
           const focus = toFrame(e.clientX, e.clientY);
-          changeView((v) => zoomAround(v, 2, focus, limits), true);
+          changeView((v) => zoomAround(v, 2, focus, limits, false), true);
         }}
       >
         <defs>
@@ -371,36 +519,44 @@ export function WorldMap({
           className={animating ? 'map-viewport is-animating' : 'map-viewport'}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}
         >
-          {/* Ocean runs past the map edges so the frame is never bare when letterboxed or panned. */}
+          {/* Ocean runs under every copy of the world. */}
           <rect
-            x={-layout.width}
+            x={-layout.width * 2}
             y={-layout.height}
-            width={layout.width * 3}
+            width={layout.width * 5}
             height={layout.height * 3}
             className="map-ocean"
           />
           <rect
-            x={-layout.width}
+            x={-layout.width * 2}
             y={-layout.height}
-            width={layout.width * 3}
+            width={layout.width * 5}
             height={layout.height * 3}
             fill={`url(#${oceanPatternId})`}
             className="map-ocean-texture"
           />
-          <path d={layout.graticuleD} className="map-graticule" />
-          <path d={layout.inertD} className="map-inert" />
-          <RegionLayer regions={layout.regions} fills={fills} />
-          {staticIds && staticIds.length > 0 && (
-            <g className="map-static" fill={`url(#${staticPatternId})`}>
-              {staticIds.map((id) => {
-                const region = layout.regionById.get(id);
-                return region ? <path key={id} d={region.d} /> : null;
-              })}
+          {COPIES.map((copy) => (
+            <g
+              key={copy}
+              className="map-copy"
+              transform={copy === 0 ? undefined : `translate(${copy * layout.width} 0)`}
+            >
+              <path d={layout.graticuleD} className="map-graticule" />
+              <path d={layout.inertD} className="map-inert" />
+              <RegionLayer regions={layout.regions} fills={fills} />
+              {staticIds && staticIds.length > 0 && (
+                <g className="map-static" fill={`url(#${staticPatternId})`}>
+                  {staticIds.map((id) => {
+                    const region = layout.regionById.get(id);
+                    return region ? <path key={id} d={region.d} /> : null;
+                  })}
+                </g>
+              )}
+              <path d={layout.interiorBordersD} className="map-interior-borders" />
+              {hovered && <path d={hovered.d} className="map-region-hover" />}
+              {selected && <path d={selected.d} className="map-region-selected" />}
             </g>
-          )}
-          <path d={layout.interiorBordersD} className="map-interior-borders" />
-          {hovered && <path d={hovered.d} className="map-region-hover" />}
-          {selected && <path d={selected.d} className="map-region-selected" />}
+          ))}
         </g>
       </svg>
 
@@ -432,8 +588,9 @@ export function WorldMap({
         <button
           type="button"
           className="map-control"
-          aria-label="Reset view"
-          onClick={() => changeView(() => IDENTITY_VIEW, true)}
+          aria-label="Fit whole map"
+          title="Fit whole map (0)"
+          onClick={fitWorld}
         >
           ⤢
         </button>
@@ -443,7 +600,11 @@ export function WorldMap({
             className="map-control"
             aria-label="Center on selection"
             onClick={() =>
-              changeView((v) => centerOn(selected.anchor, Math.max(v.k, 2.5), limits), true)
+              changeView(
+                (v) =>
+                  centerOn(selected.anchor, Math.max(v.k, fitZoom(limits) * 2.5), limits, false),
+                true,
+              )
             }
           >
             ◎

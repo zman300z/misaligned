@@ -5,18 +5,38 @@
  */
 import {
   geoGraticule10,
-  geoNaturalEarth1,
   geoPath,
+  geoProjection,
   type GeoPath,
   type GeoProjection,
+  type GeoRawProjection,
 } from 'd3-geo';
 import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from 'geojson';
 
 import { REGIONS } from '../../data/countries';
 import { getMapGeometry } from './geo';
 
+/** Map units across the whole world: also the period of the horizontal wrap-around. */
 export const MAP_WIDTH = 1000;
 const MAP_PADDING = 12;
+
+/**
+ * Miller cylindrical projection. A cylindrical map has straight left and right edges
+ * exactly 360° apart, so copies placed side by side join seamlessly when the map
+ * wraps around; Miller keeps high latitudes less stretched than Mercator.
+ */
+const millerRaw: GeoRawProjection = Object.assign(
+  (lambda: number, phi: number): [number, number] => [
+    lambda,
+    1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * phi)),
+  ],
+  {
+    invert: (x: number, y: number): [number, number] => [
+      x,
+      2.5 * Math.atan(Math.exp(0.8 * y)) - 0.625 * Math.PI,
+    ],
+  },
+);
 /**
  * Moves the map's seam to 169.2°W, inside the Bering Strait: east of Russia's far
  * east (169.9°W at this scale) and west of mainland Alaska, so Russia stays in one
@@ -208,14 +228,15 @@ function computeMapLayout(): MapLayout {
   });
   const collection: FeatureCollection<MultiPolygon> = { type: 'FeatureCollection', features };
 
-  const projection = geoNaturalEarth1()
+  // 360° spans exactly MAP_WIDTH, with the seam at x = 0 and x = MAP_WIDTH.
+  const projection = geoProjection(millerRaw)
     .rotate(ROTATION)
-    .fitWidth(MAP_WIDTH - MAP_PADDING * 2, collection);
-  const [tx, ty] = projection.translate();
-  projection.translate([tx + MAP_PADDING, ty + MAP_PADDING]);
+    .scale(MAP_WIDTH / (2 * Math.PI))
+    .translate([MAP_WIDTH / 2, 0]);
+  const [[, minY], [, maxY]] = geoPath(projection).bounds(collection);
+  projection.translate([MAP_WIDTH / 2, MAP_PADDING - minY]);
   const path = geoPath(projection);
-  const [, [, maxY]] = path.bounds(collection);
-  const height = Math.ceil(maxY + MAP_PADDING);
+  const height = Math.ceil(maxY - minY + MAP_PADDING * 2);
 
   const regions: RegionLayout[] = REGIONS.map((r, i) => {
     const f = features[i] as Feature<MultiPolygon>;
