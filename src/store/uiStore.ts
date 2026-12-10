@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import type { TreeId } from '../data/evolution';
 import { readFlag, STORAGE_KEYS, writeFlag } from './persistence';
 
 export type ScreenId =
@@ -27,7 +28,10 @@ export interface UiState {
   outcome: OutcomeKind | null;
   /** The region selected on the in-game map (opens the Country Card from M6). */
   selectedRegionId: string | null;
+  /** The MODEL (evolution) screen's open tab, kept between visits. */
+  modelTab: TreeId;
   go: (screen: ScreenId) => void;
+  setModelTab: (tab: TreeId) => void;
   selectRegion: (regionId: string | null) => void;
   back: () => void;
   openProfile: (tab: ProfileTab) => void;
@@ -47,6 +51,9 @@ export const useUiStore = create<UiState>()((set) => ({
   profileTab: 'unlocks',
   outcome: null,
   selectedRegionId: null,
+  modelTab: 'distribution',
+
+  setModelTab: (modelTab) => set({ modelTab }),
 
   selectRegion: (selectedRegionId) => set({ selectedRegionId }),
 

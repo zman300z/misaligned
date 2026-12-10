@@ -10,17 +10,39 @@ function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
 }
 
-/** Space pauses and resumes; 1, 2 and 3 set the speed. */
-export function useGameShortcuts(): void {
+interface ShortcutOptions {
+  /** Off while a dialog such as MODEL is open. */
+  enabled?: boolean;
+  /** M opens the MODEL screen. */
+  onModel?: () => void;
+}
+
+/** Space pauses and resumes, 1, 2 and 3 set the speed, M opens MODEL, C collects a bubble. */
+export function useGameShortcuts({ enabled = true, onModel }: ShortcutOptions = {}): void {
   useEffect(() => {
+    if (!enabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
-      const { togglePause, setSpeed } = useGameStore.getState();
+      const { togglePause, setSpeed, dispatch, game } = useGameStore.getState();
       if (e.key === ' ') {
         // A focused button already treats Space as a click.
         if (e.target instanceof HTMLButtonElement) return;
         e.preventDefault();
         togglePause();
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === 'm' && onModel) {
+        e.preventDefault();
+        onModel();
+        return;
+      }
+      if (key === 'c') {
+        const oldest = game?.bubbles[0];
+        if (oldest) {
+          e.preventDefault();
+          dispatch({ type: 'collectBubble', bubbleId: oldest.id });
+        }
         return;
       }
       const speed = SPEED_KEYS[e.key];
@@ -31,5 +53,5 @@ export function useGameShortcuts(): void {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [enabled, onModel]);
 }

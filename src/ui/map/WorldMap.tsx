@@ -118,7 +118,8 @@ export function WorldMap({
         const svg = svgRef.current;
         const viewport = viewportRef.current;
         const container = containerRef.current;
-        const ctm = svg?.getScreenCTM();
+        // Test DOMs (jsdom) have no getScreenCTM; overlays then simply don't draw.
+        const ctm = typeof svg?.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
         if (!viewport || !container || !ctm) return null;
         // The computed transform includes CSS transitions, so overlays track animated zooms.
         const transform = getComputedStyle(viewport).transform;

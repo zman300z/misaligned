@@ -1,32 +1,45 @@
 /**
- * Canvas layer over the SVG map for animated effects. In M2 it draws crossing arcs:
- * a teal dashed line for undersea cables, a printed dotted arc for satellites and a
- * short teal stroke for land, each ending in a ripple where HALCYON arrives.
- * Bubbles and particles join it in M3.
+ * Canvas layer over the SVG map for animated effects: crossing arcs (a teal dashed
+ * line for undersea cables, a printed dotted arc for satellites, a short teal stroke
+ * for land), arrival ripples, bubble pop bursts, and "+N COMPUTE" floats.
  */
 import { useReducedMotion } from 'framer-motion';
 import { useEffect, useRef } from 'react';
 
 import { useGameStore } from '../../store/gameStore';
 import type { SimEvent } from '../../sim/types';
+import { bubblePoint } from './bubblePosition';
 import { MAP_COLORS } from './colors';
 import { getMapLayout, type Point } from './layout';
 import { useMapProjector, type MapTransform } from './mapProjector';
 
 type ArcKind = 'land' | 'cable' | 'satellite' | 'launch';
+type EffectKind = ArcKind | 'pop';
 
 interface Effect {
-  kind: ArcKind;
+  kind: EffectKind;
   from: Point | null;
   to: Point;
   start: number;
+  /** Text that floats up from `to` once the effect arrives, such as "+3". */
+  label?: string;
 }
 
 /** Timings in milliseconds. */
-const DRAW_MS: Record<ArcKind, number> = { land: 700, cable: 1300, satellite: 1500, launch: 0 };
+const DRAW_MS: Record<EffectKind, number> = {
+  land: 700,
+  cable: 1300,
+  satellite: 1500,
+  launch: 0,
+  pop: 0,
+};
 const HOLD_MS = 1400;
 const FADE_MS = 700;
 const RIPPLE_MS = 1100;
+const POP_MS = 650;
+const FLOAT_MS = 1500;
+const POP_PARTICLES = 9;
+const BUTTER = '#f2c14e';
 const ARC_SAMPLES = 48;
 const MAX_EFFECTS = 40;
 
@@ -40,7 +53,66 @@ const STYLES: Record<
 };
 
 function lifetime(effect: Effect): number {
-  return DRAW_MS[effect.kind] + Math.max(HOLD_MS, RIPPLE_MS) + FADE_MS;
+  if (effect.kind === 'pop') return Math.max(POP_MS, FLOAT_MS);
+  return DRAW_MS[effect.kind] + Math.max(HOLD_MS, RIPPLE_MS, FLOAT_MS) + FADE_MS;
+}
+
+/** "+3", or "+1.5" for a half-value auto-collected bubble. */
+function plus(amount: number): string {
+  return `+${Number.isInteger(amount) ? amount : amount.toFixed(1)}`;
+}
+
+function drawFloat(
+  ctx: CanvasRenderingContext2D,
+  [x, y]: Point,
+  text: string,
+  age: number,
+  reduceMotion: boolean,
+) {
+  if (age < 0 || age > FLOAT_MS) return;
+  const t = age / FLOAT_MS;
+  const rise = reduceMotion ? 0 : 26 * t;
+  ctx.save();
+  ctx.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+  ctx.font = '900 14px "Nunito Variable", Nunito, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = BUTTER;
+  ctx.strokeText(text, x, y - 16 - rise);
+  ctx.fillStyle = MAP_COLORS.ink;
+  ctx.fillText(text, x, y - 16 - rise);
+  ctx.restore();
+}
+
+function drawPop(ctx: CanvasRenderingContext2D, [x, y]: Point, age: number, reduceMotion: boolean) {
+  if (age > POP_MS) return;
+  const t = age / POP_MS;
+  ctx.save();
+  ctx.globalAlpha = 1 - t;
+  ctx.strokeStyle = BUTTER;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x, y, 10 + t * 18, 0, Math.PI * 2);
+  ctx.stroke();
+  if (!reduceMotion) {
+    ctx.fillStyle = BUTTER;
+    for (let i = 0; i < POP_PARTICLES; i++) {
+      const angle = (i / POP_PARTICLES) * Math.PI * 2;
+      const r = 8 + t * 26;
+      ctx.beginPath();
+      ctx.arc(
+        x + Math.cos(angle) * r,
+        y + Math.sin(angle) * r,
+        2.6 * (1 - t) + 0.6,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 /** Quadratic arc from a to b, bowed upward like a flight path on a printed map. */
@@ -98,6 +170,11 @@ function draw(
 
   for (const effect of effects) {
     const age = now - effect.start;
+    if (effect.kind === 'pop') {
+      drawPop(ctx, toPx(effect.to), age, reduceMotion);
+      if (effect.label) drawFloat(ctx, toPx(effect.to), effect.label, age, reduceMotion);
+      continue;
+    }
     const drawMs = reduceMotion ? 0 : DRAW_MS[effect.kind];
     const progress = drawMs === 0 ? 1 : Math.min(1, age / drawMs);
     const fadeStart = drawMs + HOLD_MS;
@@ -152,6 +229,7 @@ function draw(
       ctx.stroke();
       ctx.restore();
     }
+    if (effect.label) drawFloat(ctx, toPx(effect.to), effect.label, rippleAge, reduceMotion);
   }
 }
 
@@ -194,12 +272,26 @@ export function EffectsCanvas() {
     const add = (events: readonly SimEvent[]) => {
       const now = performance.now();
       for (const event of events) {
+        if (event.type === 'bubbleCollected') {
+          const at = bubblePoint(event.bubble);
+          if (at)
+            effects.current.push({
+              kind: 'pop',
+              from: null,
+              to: at,
+              start: now,
+              label: plus(event.amount),
+            });
+          continue;
+        }
         if (event.type !== 'regionReached') continue;
         const to = layout.regionById.get(event.regionId)?.anchor;
         if (!to) continue;
         const from = event.fromId ? (layout.regionById.get(event.fromId)?.anchor ?? null) : null;
         const kind: ArcKind = event.route;
-        effects.current.push({ kind, from, to, start: now });
+        const effect: Effect = { kind, from, to, start: now };
+        if (event.compute > 0) effect.label = plus(event.compute);
+        effects.current.push(effect);
       }
       effects.current = effects.current.slice(-MAX_EFFECTS);
       if (effects.current.length > 0 && frame.current === 0) {

@@ -3,13 +3,16 @@
  * never modified. All randomness comes from the RNG state stored in GameState, so a
  * seed plus the list of actions replays a match exactly.
  */
-import { LAUNCH } from '../data/balance';
+import { ECONOMY, LAUNCH } from '../data/balance';
 import { REGIONS, type RegionDef } from '../data/countries';
+import { NODE_BY_ID } from '../data/evolution';
 import { rollCrossings } from './crossing';
+import { bubbleValue, newRegionBonus, passiveIncome, updateBubbles } from './economy';
 import { eliminations } from './eliminations';
+import { checkEvolve, checkRollBack, seedConnected } from './evolution';
 import { Rng } from './rng';
 import { internalSpread } from './spread';
-import { addStats, currentModifiers, currentStats, ZERO_STATS } from './stats';
+import { addStats, currentModifiers, currentStats, effectTotal, ZERO_STATS } from './stats';
 import { historyPoint } from './summary';
 import type { CountryState, GameAction, GameSetup, GameState, SimEvent } from './types';
 
@@ -41,7 +44,15 @@ export function createGame(setup: GameSetup, regions: readonly RegionDef[] = REG
     day: 0,
     statBonus: ZERO_STATS,
     countries,
-    history: [historyPoint(0, countries)],
+    compute: ECONOMY.startingCompute,
+    computeEarned: 0,
+    evolved: [],
+    rollbacks: 0,
+    oneTimeUsed: [],
+    bubbles: [],
+    nextBubbleId: 0,
+    killSwitchProgress: null,
+    history: [historyPoint(0, countries, 0)],
     events: [
       {
         type: 'regionReached',
@@ -49,6 +60,7 @@ export function createGame(setup: GameSetup, regions: readonly RegionDef[] = REG
         regionId: setup.launchRegionId,
         route: 'launch',
         fromId: null,
+        compute: 0,
       },
     ],
   };
@@ -82,6 +94,7 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
   });
 
   // Crossings between regions, also rolled from the start-of-day numbers.
+  let earned = 0;
   const indexById = new Map(countries.map((c, i) => [c.id, i]));
   for (const crossing of rollCrossings(regions, state.countries, mods, rng)) {
     const index = indexById.get(crossing.toId);
@@ -89,6 +102,8 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
     if (index === undefined || !target) continue;
     const users = Math.min(crossing.users, target.unaffected);
     if (users <= 0) continue;
+    const bonus = target.reachedOnDay === null ? newRegionBonus(rng) : 0;
+    earned += bonus;
     countries[index] = {
       ...target,
       unaffected: target.unaffected - users,
@@ -101,23 +116,114 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
       regionId: crossing.toId,
       route: crossing.route,
       fromId: crossing.fromId,
+      compute: bonus,
     });
   }
+
+  // COMPUTE: passive income from the end-of-day numbers, then bubbles.
+  earned += passiveIncome(regions, countries, stats, effectTotal(state, 'computePerDay'));
+  const computeEarned = state.computeEarned + earned;
+  const { bubbles, nextBubbleId } = updateBubbles(
+    state.bubbles,
+    state.nextBubbleId,
+    day,
+    state.setup.launchRegionId,
+    regions,
+    countries,
+    stats,
+    rng,
+  );
 
   return {
     ...state,
     rng: rng.getState(),
     day,
     countries,
-    history: [...state.history, historyPoint(day, countries)],
+    compute: state.compute + earned,
+    computeEarned,
+    bubbles,
+    nextBubbleId,
+    history: [...state.history, historyPoint(day, countries, computeEarned)],
     events,
   };
 }
 
-/** Applies a player or tool action. */
-export function applyAction(state: GameState, action: GameAction): GameState {
+function evolve(state: GameState, nodeId: string, regions: readonly RegionDef[]): GameState {
+  const node = NODE_BY_ID.get(nodeId);
+  const check = checkEvolve(state, nodeId);
+  if (!node || !check.ok) return state;
+  const next: GameState = {
+    ...state,
+    compute: state.compute - check.cost,
+    evolved: [...state.evolved, nodeId],
+    events: [{ type: 'evolved', day: state.day, nodeId }],
+  };
+  if (!node.effects.seedConnected || state.oneTimeUsed.includes(nodeId)) return next;
+
+  const rng = Rng.fromState(state.rng);
+  const seeding = seedConnected(next, regions, rng);
+  return {
+    ...next,
+    rng: rng.getState(),
+    countries: seeding.countries,
+    compute: next.compute + seeding.compute,
+    computeEarned: next.computeEarned + seeding.compute,
+    oneTimeUsed: [...state.oneTimeUsed, nodeId],
+    events: [...next.events, ...seeding.events],
+  };
+}
+
+/**
+ * Applies a player or tool action. An action that isn't allowed right now (too
+ * expensive, locked, already collected) returns the same state object.
+ */
+export function applyAction(
+  state: GameState,
+  action: GameAction,
+  regions: readonly RegionDef[] = REGIONS,
+): GameState {
   switch (action.type) {
     case 'adjustStats':
       return { ...state, statBonus: addStats(state.statBonus, action.delta), events: [] };
+
+    case 'evolve':
+      return evolve(state, action.nodeId, regions);
+
+    case 'rollBack': {
+      const check = checkRollBack(state, action.nodeId);
+      if (!check.ok) return state;
+      return {
+        ...state,
+        compute: state.compute - check.cost,
+        evolved: state.evolved.filter((id) => id !== action.nodeId),
+        rollbacks: state.rollbacks + 1,
+        events: [{ type: 'rolledBack', day: state.day, nodeId: action.nodeId }],
+      };
+    }
+
+    case 'collectBubble': {
+      const bubble = state.bubbles.find((b) => b.id === action.bubbleId);
+      if (!bubble) return state;
+      const auto = action.auto ?? false;
+      const amount = bubbleValue(bubble, auto);
+      return {
+        ...state,
+        compute: state.compute + amount,
+        computeEarned: state.computeEarned + amount,
+        bubbles: state.bubbles.filter((b) => b.id !== bubble.id),
+        events: [{ type: 'bubbleCollected', day: state.day, bubble, amount, auto }],
+      };
+    }
+
+    case 'expireBubble':
+      if (!state.bubbles.some((b) => b.id === action.bubbleId)) return state;
+      return {
+        ...state,
+        bubbles: state.bubbles.filter((b) => b.id !== action.bubbleId),
+        events: [],
+      };
+
+    case 'grantCompute':
+      return { ...state, compute: Math.max(0, state.compute + action.amount), events: [] };
   }
 }

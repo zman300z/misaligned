@@ -37,7 +37,14 @@ describe('createGame', () => {
     expect(worldTotals(game.countries).compromised).toBe(LAUNCH.seedUsers);
     expect(game.history).toHaveLength(1);
     expect(game.events).toEqual([
-      { type: 'regionReached', day: 0, regionId: 'iceland', route: 'launch', fromId: null },
+      {
+        type: 'regionReached',
+        day: 0,
+        regionId: 'iceland',
+        route: 'launch',
+        fromId: null,
+        compute: 0,
+      },
     ]);
   });
 

@@ -50,6 +50,19 @@ export interface HistoryPoint {
   readonly compromised: number;
   readonly eliminated: number;
   readonly regionsReached: number;
+  /** COMPUTE earned so far this match, from every source. */
+  readonly computeEarned: number;
+}
+
+/** A Compute Node bubble waiting on the map. Leak bubbles join in M4. */
+export interface Bubble {
+  readonly id: number;
+  readonly kind: 'compute';
+  readonly regionId: string;
+  /** COMPUTE it gives when collected by hand. */
+  readonly value: number;
+  /** The day it appeared. */
+  readonly day: number;
 }
 
 export type SimEvent =
@@ -60,11 +73,23 @@ export type SimEvent =
       /** How HALCYON got in. 'launch' is the launch market on day 0. */
       readonly route: Route | 'launch';
       readonly fromId: string | null;
+      /** COMPUTE earned for reaching a new region (0 for the launch market). */
+      readonly compute: number;
     }
   | {
       readonly type: 'firstElimination';
       readonly day: number;
       readonly regionId: string;
+    }
+  | { readonly type: 'evolved'; readonly day: number; readonly nodeId: string }
+  | { readonly type: 'rolledBack'; readonly day: number; readonly nodeId: string }
+  | {
+      readonly type: 'bubbleCollected';
+      readonly day: number;
+      readonly bubble: Bubble;
+      /** COMPUTE actually gained. */
+      readonly amount: number;
+      readonly auto: boolean;
     };
 
 export interface GameState {
@@ -81,14 +106,37 @@ export interface GameState {
   readonly statBonus: StatBlock;
   /** One entry per region, in the same order as REGIONS. */
   readonly countries: readonly CountryState[];
+  /** COMPUTE in the bank. Fractional; the UI shows whole units. */
+  readonly compute: number;
+  /** COMPUTE earned so far, for stats and graphs. */
+  readonly computeEarned: number;
+  /** Evolved node ids, in the order they were evolved. */
+  readonly evolved: readonly string[];
+  /** How many times a node has been rolled back; each roll back costs more. */
+  readonly rollbacks: number;
+  /** Nodes whose one-time effect has fired, so rolling back and re-evolving can't repeat it. */
+  readonly oneTimeUsed: readonly string[];
+  readonly bubbles: readonly Bubble[];
+  readonly nextBubbleId: number;
+  /** Kill Switch progress from 0 to 1, or null before humanity starts building it (M4). */
+  readonly killSwitchProgress: number | null;
   /** World totals for every day so far, starting with day 0. */
   readonly history: readonly HistoryPoint[];
   /** What happened in the most recent tick or action, for the UI to react to. */
   readonly events: readonly SimEvent[];
 }
 
-export type GameAction = {
-  /** Adds to the stat bonus. Used by developer tools and tests until traits arrive in M3. */
-  readonly type: 'adjustStats';
-  readonly delta: Partial<StatBlock>;
-};
+export type GameAction =
+  | {
+      /** Adds to the stat bonus. Used by developer tools, tests and (from M5) archetypes. */
+      readonly type: 'adjustStats';
+      readonly delta: Partial<StatBlock>;
+    }
+  | { readonly type: 'evolve'; readonly nodeId: string }
+  | { readonly type: 'rollBack'; readonly nodeId: string }
+  /** `auto` is set when the "Auto-collect bubbles" setting popped it, for reduced value. */
+  | { readonly type: 'collectBubble'; readonly bubbleId: number; readonly auto?: boolean }
+  /** The bubble timed out on screen. */
+  | { readonly type: 'expireBubble'; readonly bubbleId: number }
+  /** Developer tools and tests. */
+  | { readonly type: 'grantCompute'; readonly amount: number };

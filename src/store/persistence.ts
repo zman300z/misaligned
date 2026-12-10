@@ -9,6 +9,7 @@ const PREFIX = 'misaligned:';
 export const STORAGE_KEYS = {
   seenColdOpen: `${PREFIX}seen-cold-open`,
   autosave: `${PREFIX}autosave`,
+  autoCollectBubbles: `${PREFIX}auto-collect-bubbles`,
 } as const;
 
 function storage(): Storage | null {

@@ -25,9 +25,13 @@ export function worldTotals(countries: readonly CountryState[]): WorldTotals {
   return { population, unaffected, compromised, eliminated, regionsReached };
 }
 
-export function historyPoint(day: number, countries: readonly CountryState[]): HistoryPoint {
+export function historyPoint(
+  day: number,
+  countries: readonly CountryState[],
+  computeEarned: number,
+): HistoryPoint {
   const { unaffected, compromised, eliminated, regionsReached } = worldTotals(countries);
-  return { day, unaffected, compromised, eliminated, regionsReached };
+  return { day, unaffected, compromised, eliminated, regionsReached, computeEarned };
 }
 
 /** The state of one region by id. */

@@ -1,4 +1,5 @@
 import { REGION_BY_ID, type RegionDef } from '../src/data/countries';
+import { NODE_BY_ID } from '../src/data/evolution';
 import type { CountryState, GameSetup, GameState } from '../src/sim/types';
 
 export function region(id: string): RegionDef {
@@ -75,4 +76,30 @@ export function assertInvariants(state: GameState): void {
       throw new Error(`${where} has users but no reachedOnDay`);
     }
   }
+}
+
+/** Throws if any economy or evolution invariant is broken. */
+export function assertEconomyInvariants(state: GameState): void {
+  const where = `day ${state.day}`;
+  if (!Number.isFinite(state.compute) || state.compute < -1e-9) {
+    throw new Error(`COMPUTE is ${state.compute} on ${where}`);
+  }
+  if (state.computeEarned < -1e-9) throw new Error(`computeEarned is negative on ${where}`);
+  if (new Set(state.evolved).size !== state.evolved.length) {
+    throw new Error(`a node is evolved twice on ${where}`);
+  }
+  for (const id of state.evolved) {
+    if (!NODE_BY_ID.has(id)) throw new Error(`unknown node ${id} on ${where}`);
+  }
+  if (new Set(state.bubbles.map((b) => b.id)).size !== state.bubbles.length) {
+    throw new Error(`duplicate bubble ids on ${where}`);
+  }
+  for (const b of state.bubbles) {
+    if (b.id >= state.nextBubbleId) throw new Error(`bubble ${b.id} ahead of nextBubbleId`);
+  }
+}
+
+/** A state with the given nodes already evolved and some COMPUTE, skipping the checks. */
+export function withNodes(state: GameState, evolved: readonly string[], compute = 0): GameState {
+  return { ...state, evolved: [...evolved], compute };
 }

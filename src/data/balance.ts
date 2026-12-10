@@ -85,3 +85,53 @@ export const ELIMINATION = {
   /** Share of compromised people eliminated per day, per point of Lethality. */
   base: 0.002,
 } as const;
+
+/** Section 7.7: the COMPUTE economy. */
+export const ECONOMY = {
+  /** COMPUTE in the bank on launch day, enough for the first cheap Behavior. */
+  startingCompute: 4,
+  /** Passive income per day = perLog × log10(1 + world compromised), so it never explodes. */
+  passivePerLog: 0.04,
+  /** Extra passive income per data center, scaled by the share of its region compromised. */
+  dataCenterRate: 0.003,
+  /** All passive income and the bubble spawn rate are multiplied by 1 + Disruption × this. */
+  disruptionIncome: 0.01,
+  /** COMPUTE granted the first time HALCYON reaches a new region (whole numbers). */
+  newRegionBonus: { min: 2, max: 4 },
+} as const;
+
+/** Compute Node bubbles (Butter) that pop up on compromised regions. */
+export const BUBBLES = {
+  /** Daily chance a new bubble appears, before the Disruption multiplier. */
+  spawnChance: 0.16,
+  /** No new bubble while this many are waiting. */
+  maxActive: 3,
+  /** COMPUTE in a bubble (whole numbers). */
+  value: { min: 1, max: 3 },
+  /** The first bubble always appears in the launch market on this day. */
+  firstBubbleDay: 3,
+  /** Regions are picked weighted by √compromised × (1 + dataCenters × this). */
+  dataCenterWeight: 0.25,
+  /** A bubble vanishes after this much unpaused real time on screen. */
+  lifetimeMs: 8000,
+  /** Fallback for headless play: the sim removes a bubble after this many days. */
+  maxAgeDays: 10,
+  /** With "Auto-collect bubbles" on, a bubble pops itself after this long... */
+  autoCollectDelayMs: 900,
+  /** ...and gives this share of its value. */
+  autoCollectShare: 0.5,
+} as const;
+
+/** Section 4.5: evolving and rolling back nodes. */
+export const EVOLUTION = {
+  /** Each node already evolved in a tree raises that tree's costs by this share of base cost. */
+  treeCostGrowth: 0.05,
+  /** Rolling back costs base + step × rollbacks so far. Nothing is refunded. */
+  rollBackCost: { base: 3, step: 2 },
+} as const;
+
+/** Section 7.5: the Kill Switch. Research arrives in M4; difficulty is shown from M3. */
+export const KILL_SWITCH = {
+  /** Each point of "KS" on a node raises the research requirement by this share of the base. */
+  requirementPerPoint: 0.05,
+} as const;

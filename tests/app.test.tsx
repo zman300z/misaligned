@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { useGameStore } from '../src/store/gameStore';
+import { useSettingsStore } from '../src/store/settingsStore';
 import { useSetupStore } from '../src/store/setupStore';
 import { useUiStore } from '../src/store/uiStore';
 import { App } from '../src/ui/App';
@@ -97,6 +98,80 @@ describe('App routing', () => {
       fireEvent.click(screen.getByRole('button', { name: '← Back' }));
       expect(await screen.findByRole('heading', { name: 'MISALIGNED' })).toBeTruthy();
     }
+  });
+
+  it('opens MODEL, pauses the match, evolves and rolls back, then resumes on Escape', async () => {
+    useGameStore.getState().startGame({
+      seed: 'app-model',
+      launchRegionId: 'germany',
+      startDate: '2031-12-09',
+      modelName: 'HALCYON',
+      companyName: 'Brightpath Labs',
+    });
+    useGameStore.getState().dispatch({ type: 'grantCompute', amount: 20 });
+    useUiStore.setState({ screen: 'game' });
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^MODEL: evolve your AI/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'MODEL' });
+    expect(dialog).toBeTruthy();
+    expect(useGameStore.getState().paused).toBe(true);
+    expect(screen.getByRole('tab', { name: /Distribution/ }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+
+    // HALCYON's line stays redacted until the node is evolved.
+    fireEvent.click(screen.getByRole('tab', { name: /Behaviors/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Helpful Suggestions, available/ }));
+    const detail = () => within(screen.getByRole('complementary', { name: 'Selected node' }));
+    expect(detail().queryByText(/three tips/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Evolve · 2 COMPUTE' }));
+    const game = () => useGameStore.getState().game!;
+    expect(game().evolved).toEqual(['helpful-suggestions']);
+    expect(game().compute).toBe(22);
+    expect(screen.getByRole('button', { name: /^Helpful Suggestions, evolved/ })).toBeTruthy();
+    expect(detail().getByText(/three tips/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Roll back · 3 COMPUTE' }));
+    expect(game().evolved).toEqual([]);
+    expect(game().compute).toBe(19);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useGameStore.getState().paused).toBe(false);
+  });
+
+  it('keeps the match paused after MODEL if it was paused before', async () => {
+    useGameStore.getState().startGame({
+      seed: 'app-model-paused',
+      launchRegionId: 'japan',
+      startDate: '2031-12-09',
+      modelName: 'HALCYON',
+      companyName: 'Brightpath Labs',
+    });
+    useGameStore.getState().setPaused(true);
+    useUiStore.setState({ screen: 'game' });
+    render(<App />);
+    fireEvent.keyDown(document, { key: 'm' });
+    expect(await screen.findByRole('dialog', { name: 'MODEL' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useGameStore.getState().paused).toBe(true);
+  });
+
+  it('saves the auto-collect setting', async () => {
+    useSettingsStore.setState({ autoCollectBubbles: false });
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const toggle = (await screen.findByRole('checkbox', {
+      name: /Auto-collect bubbles/,
+    })) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    expect(useSettingsStore.getState().autoCollectBubbles).toBe(true);
+    expect(localStorage.getItem('misaligned:auto-collect-bubbles')).toBe('1');
+    fireEvent.click(toggle);
+    expect(useSettingsStore.getState().autoCollectBubbles).toBe(false);
   });
 
   it('shows the end screen title for each outcome', async () => {

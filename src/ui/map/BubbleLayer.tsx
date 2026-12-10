@@ -1,0 +1,95 @@
+/**
+ * Compute Node bubbles over the map (Section 7.7). Each is a real button, so it can
+ * be reached with Tab and read by screen readers. Bubbles follow pan and zoom, time
+ * out after BUBBLES.lifetimeMs of unpaused play and, with "Auto-collect bubbles" on,
+ * pop themselves for a share of their value. The pop burst is drawn by EffectsCanvas.
+ */
+import { useEffect, useRef } from 'react';
+
+import { BUBBLES } from '../../data/balance';
+import { REGION_BY_ID } from '../../data/countries';
+import type { Bubble } from '../../sim/types';
+import { useGameStore } from '../../store/gameStore';
+import { useSettingsStore } from '../../store/settingsStore';
+import { Glyph } from '../evolution/icons';
+import { bubblePoint } from './bubblePosition';
+import { useMapProjector } from './mapProjector';
+
+const NO_BUBBLES: readonly Bubble[] = [];
+/** The last stretch of a bubble's life, when it blinks. */
+const FADE_WARNING_MS = 2000;
+
+export function BubbleLayer() {
+  const projector = useMapProjector();
+  const bubbles = useGameStore((s) => s.game?.bubbles ?? NO_BUBBLES);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const autoCollect = useSettingsStore((s) => s.autoCollectBubbles);
+  const buttons = useRef(new Map<number, HTMLButtonElement>());
+  const ages = useRef(new Map<number, number>());
+
+  useEffect(() => {
+    // Forget bubbles that are gone.
+    for (const id of ages.current.keys()) {
+      if (!bubbles.some((b) => b.id === id)) ages.current.delete(id);
+    }
+    if (bubbles.length === 0) return;
+
+    let frame = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(now - last, 250);
+      last = now;
+      const paused = useGameStore.getState().paused;
+      const t = projector.current();
+      for (const bubble of bubbles) {
+        const button = buttons.current.get(bubble.id);
+        const point = bubblePoint(bubble);
+        if (button && point && t) {
+          const x = point[0] * t.scale + t.tx;
+          const y = point[1] * t.scale + t.ty;
+          button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+          button.dataset.placed = 'true';
+        }
+        if (paused) continue;
+        const age = (ages.current.get(bubble.id) ?? 0) + dt;
+        ages.current.set(bubble.id, age);
+        button?.classList.toggle('is-fading', age > BUBBLES.lifetimeMs - FADE_WARNING_MS);
+        if (autoCollect && age >= BUBBLES.autoCollectDelayMs) {
+          dispatch({ type: 'collectBubble', bubbleId: bubble.id, auto: true });
+        } else if (age >= BUBBLES.lifetimeMs) {
+          dispatch({ type: 'expireBubble', bubbleId: bubble.id });
+        }
+      }
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [bubbles, projector, autoCollect, dispatch]);
+
+  return (
+    <div className="map-bubbles">
+      {bubbles.map((bubble) => {
+        const region = REGION_BY_ID[bubble.regionId];
+        return (
+          <button
+            key={bubble.id}
+            ref={(el) => {
+              if (el) buttons.current.set(bubble.id, el);
+              else buttons.current.delete(bubble.id);
+            }}
+            type="button"
+            className="bubble is-compute"
+            aria-label={`Collect ${bubble.value} COMPUTE in ${region?.name ?? 'a region'}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => dispatch({ type: 'collectBubble', bubbleId: bubble.id })}
+          >
+            <span className="bubble-core">
+              <Glyph name="chip" size={15} />
+              <span className="bubble-value">+{bubble.value}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
