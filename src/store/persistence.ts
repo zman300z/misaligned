@@ -13,6 +13,8 @@ export const STORAGE_KEYS = {
   profile: `${PREFIX}profile`,
   eerie: `${PREFIX}eerie`,
   reduceMotion: `${PREFIX}reduce-motion`,
+  story: `${PREFIX}story`,
+  pressPause: `${PREFIX}press-pause`,
 } as const;
 
 function storage(): Storage | null {

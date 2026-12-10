@@ -26,8 +26,9 @@ export default defineConfig([
     },
   },
   {
-    // Architecture rule: the simulation is pure TypeScript and never touches React or the UI.
-    files: ['src/sim/**/*.ts', 'src/data/**/*.ts'],
+    // Architecture rule: the simulation (and the story written from it) is pure TypeScript
+    // and never touches React or the UI.
+    files: ['src/sim/**/*.ts', 'src/data/**/*.ts', 'src/story/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

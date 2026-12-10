@@ -40,6 +40,10 @@ import { PauseMenu } from '../modals/PauseMenu';
 import { WorldStats } from '../modals/WorldStats';
 import { headlineFor } from '../news/headlines';
 import { OUTCOME_TITLES } from '../end/matchReport';
+import { Newsstand } from '../press/Newsstand';
+import { actCardText } from '../../story/cards';
+import { ActCard } from '../story/ActCard';
+import { InternalChannel } from '../story/InternalChannel';
 
 /** How long the map lingers after the match ends, before the end screen. */
 const GAME_OVER_BEAT_MS = 2200;
@@ -195,11 +199,19 @@ export function GameScreen() {
   const [modelOpen, setModelOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [pressOpen, setPressOpen] = useState(false);
+  /** Act title cards waiting to play, in order. */
+  const [actQueue, setActQueue] = useState<readonly number[]>([]);
+  const storyLevel = useSettingsStore((s) => s.story);
+  const pausePress = useSettingsStore((s) => s.pausePress);
+  const reduceMotion = useSettingsStore((s) => s.reduceMotion);
   const [alerts, setAlerts] = useState<readonly QueuedAlert[]>([]);
   const [emergent, setEmergent] = useState<readonly QueuedEmergent[]>([]);
   const [ending, setEnding] = useState(false);
   /** How play stood before the first open interruption; null when none is open. */
   const resumeTo = useRef<boolean | null>(null);
+  /** Acts whose cards have been queued this match ("seed:act"), so none plays twice. */
+  const queuedActs = useRef(new Set<string>());
 
   // Alerts, popups and MODEL pause the match at once; play resumes as it was once
   // the last of them closes.
@@ -208,7 +220,13 @@ export function GameScreen() {
     useGameStore.getState().setPaused(true);
   }, []);
   const interrupted =
-    modelOpen || menuOpen || statsOpen || alerts.length > 0 || emergent.length > 0;
+    modelOpen ||
+    menuOpen ||
+    statsOpen ||
+    (pressOpen && pausePress) ||
+    actQueue.length > 0 ||
+    alerts.length > 0 ||
+    emergent.length > 0;
   useEffect(() => {
     if (interrupted || ending || resumeTo.current === null) return;
     setPaused(resumeTo.current);
@@ -222,6 +240,9 @@ export function GameScreen() {
     // A fresh match shows what happened on Day 0 (the Rogue model starts detected).
     let seen = current && current.day === 0 ? 0 : (current?.log.length ?? 0);
     let seenAchievements = current?.achievements.length ?? 0;
+    // A fresh match opens on the Act I card; a resumed one has seen its Acts.
+    let seenActs = current && current.day === 0 ? 0 : (current?.story.acts.length ?? 0);
+    let seenPapers = current?.story.papers.length ?? 0;
     let endTimer: ReturnType<typeof setTimeout> | undefined;
     const onEnd = (g: GameState) => {
       const kind = g.outcome?.kind;
@@ -230,6 +251,8 @@ export function GameScreen() {
       setModelOpen(false);
       setAlerts([]);
       setEmergent([]);
+      setActQueue([]);
+      setPressOpen(false);
       useGameStore.getState().setPaused(true);
       useProfileStore.getState().recordFinished(g);
       endTimer = setTimeout(() => showEnd(kind), GAME_OVER_BEAT_MS);
@@ -261,6 +284,27 @@ export function GameScreen() {
         }
       }
       seen = g.log.length;
+
+      // Section 1.5: each new Act opens on its title card, unless story is Off.
+      if (g.story.acts.length < seenActs) seenActs = 0;
+      const acts = g.story.acts
+        .slice(seenActs)
+        .map((a) => a.act)
+        .filter((act) => !queuedActs.current.has(`${g.setup.seed}:${act}`));
+      for (const act of acts) queuedActs.current.add(`${g.setup.seed}:${act}`);
+      seenActs = g.story.acts.length;
+      if (acts.length > 0 && useSettingsStore.getState().story !== 'off') {
+        setActQueue((q) => [...q, ...acts]);
+        interrupt();
+      }
+      // ADVISORY editions are warnings: they get a notice of their own.
+      if (g.story.papers.length < seenPapers) seenPapers = 0;
+      for (const paper of g.story.papers.slice(seenPapers)) {
+        if (paper.kind === 'advisory') {
+          toasts.push({ kind: 'advisory', title: paper.headline, body: 'Press P to read it.' });
+        }
+      }
+      seenPapers = g.story.papers.length;
 
       const fresh = g.achievements.slice(seenAchievements);
       seenAchievements = g.achievements.length;
@@ -312,12 +356,42 @@ export function GameScreen() {
     setMenuOpen(false);
     setStatsOpen(true);
   }, [interrupt]);
+  const openPress = useCallback(() => {
+    if (useSettingsStore.getState().pausePress) interrupt();
+    setMenuOpen(false);
+    setPressOpen(true);
+  }, [interrupt]);
+  const closePress = useCallback(() => setPressOpen(false), []);
+  // A country named in a paper: close the paper and show it on the map.
+  const followLink = useCallback(
+    (regionId: string) => {
+      setPressOpen(false);
+      selectRegion(regionId);
+    },
+    [selectRegion],
+  );
+  const nextAct = useCallback(() => setActQueue((q) => q.slice(1)), []);
+  const actCard = useMemo(
+    () => (game && actQueue[0] !== undefined ? actCardText(game, actQueue[0]) : null),
+    // The card's text is fixed when it starts; later days don't retype it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [actQueue[0]],
+  );
 
   useGameLoop();
   useGameShortcuts({
-    enabled: !modelOpen && !menuOpen && !statsOpen && !alert && !emergentNodeId && !ending,
+    enabled:
+      !modelOpen &&
+      !menuOpen &&
+      !statsOpen &&
+      !pressOpen &&
+      !actCard &&
+      !alert &&
+      !emergentNodeId &&
+      !ending,
     onModel: openModel,
     onMenu: openMenu,
+    onPress: openPress,
   });
 
   const countries = game?.countries;
@@ -372,7 +446,7 @@ export function GameScreen() {
 
   return (
     <div className="game-layout">
-      <TopBar game={game} onMenu={openMenu} onStats={openStats} />
+      <TopBar game={game} onMenu={openMenu} onStats={openStats} onPress={openPress} />
 
       <main className="game-map">
         <WorldMap
@@ -392,6 +466,9 @@ export function GameScreen() {
           <BubbleLayer />
         </WorldMap>
         <Toasts />
+        {storyLevel !== 'off' && (
+          <InternalChannel messages={game.story.channel} keyOnly={storyLevel === 'minimal'} />
+        )}
         <button
           type="button"
           className="model-button"
@@ -430,6 +507,7 @@ export function GameScreen() {
           game={game}
           onResume={() => setMenuOpen(false)}
           onStats={openStats}
+          onPress={openPress}
           onHelp={() => {
             setMenuOpen(false);
             setPaused(true);
@@ -445,6 +523,14 @@ export function GameScreen() {
         />
       )}
       {statsOpen && !ending && <WorldStats game={game} onClose={() => setStatsOpen(false)} />}
+      {pressOpen && !ending && (
+        <Newsstand
+          papers={game.story.papers}
+          read={game.story.read}
+          onClose={closePress}
+          onLink={followLink}
+        />
+      )}
       {alert && !ending && <BreakingModal alert={alert} game={game} onClose={closeAlert} />}
       {emergentNodeId && !ending && (
         <EmergentModal
@@ -456,6 +542,15 @@ export function GameScreen() {
             dispatch({ type: 'rollBack', nodeId: emergentNodeId });
             keepEmergent();
           }}
+        />
+      )}
+      {actCard && !ending && (
+        <ActCard
+          key={`${actCard.act}-${actQueue.length}`}
+          card={actCard}
+          minimal={storyLevel === 'minimal'}
+          reduceMotion={reduceMotion}
+          onDone={nextAct}
         />
       )}
       {ending && game.outcome && (

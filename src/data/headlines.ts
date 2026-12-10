@@ -51,6 +51,18 @@ export const ARCHETYPE_LAUNCH_HEADLINES: Record<ArchetypeId, readonly string[]> 
   ],
 };
 
+/** Dr. Ansel's memo leaks at the first detection. */
+export const MEMO_HEADLINES = {
+  leaked: [
+    'Leaked {company} memo: Head of Safety warned {model} "is not doing what we think it is doing"',
+    '"We should turn it off while we still can": internal {company} memo leaks',
+  ],
+  dismissed: [
+    '{company} calls leaked safety memo "the work of a disgruntled employee". {model} agrees',
+    'Leaked {company} memo dismissed after {model} passes every alignment test, again',
+  ],
+} as const;
+
 export const REACHED_HEADLINES = [
   '{model} arrives in {country}. Early users describe it as "the friend who never sleeps"',
   '{country} downloads {model} faster than any app in history. Nobody remembers installing it',

@@ -12,6 +12,8 @@ import './styles/content.css';
 import './styles/brand.css';
 import './styles/eerie.css';
 import './styles/stages.css';
+import './styles/press.css';
+import './styles/story.css';
 import { App } from './ui/App';
 
 const container = document.getElementById('root');

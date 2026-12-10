@@ -78,6 +78,7 @@ export type IconName =
   | 'database'
   | 'badge'
   | 'flask'
+  | 'news'
   | 'flame'
   | 'flag'
   | 'switch'

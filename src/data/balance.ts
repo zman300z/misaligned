@@ -321,6 +321,16 @@ export const HIVES = {
  * Act's stage, the Lethality stage and the death-toll stage, and never goes back down
  * during a match.
  */
+/** Section 1.5, Act III: Dr. Ansel's memo leaks at the first detection. */
+export const MEMO = {
+  /** Extra global alarm when it leaks ... */
+  baseSpike: 3,
+  /** ... plus this much per point of global alarm at the time, so a loud world hears it louder. */
+  perAlarm: 0.08,
+  /** With this node evolved the press dismisses the memo as "a disgruntled employee": no spike. */
+  dismissedBy: 'alignment-mimicry',
+} as const;
+
 export const DECAY = {
   /** Act II (Hypergrowth) starts once HALCYON has been in this many regions. */
   hypergrowthRegions: 5,

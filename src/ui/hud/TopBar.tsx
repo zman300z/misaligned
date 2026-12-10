@@ -15,6 +15,7 @@ interface TopBarProps {
   game: GameState;
   onMenu: () => void;
   onStats: () => void;
+  onPress: () => void;
 }
 
 /** New users since the previous history point, per day. */
@@ -57,7 +58,33 @@ function Greeting({ game }: { game: GameState }) {
   );
 }
 
-export function TopBar({ game, onMenu, onStats }: TopBarProps) {
+/** Section 13.3: the PRESS button, with how many papers are still unread. */
+function PressButton({ game, onPress }: { game: GameState; onPress: () => void }) {
+  const unread = game.story.papers.filter((p) => !game.story.read.includes(p.id));
+  const advisory = unread.some((p) => p.kind === 'advisory');
+  // Keyed on the newest paper so each arrival replays the thump.
+  const newest = game.story.papers[game.story.papers.length - 1]?.id ?? 0;
+  return (
+    <button
+      type="button"
+      key={newest}
+      className={advisory ? 'btn press-button is-advisory' : 'btn press-button'}
+      onClick={onPress}
+      aria-keyshortcuts="P"
+      aria-label={`Press Room${unread.length > 0 ? `, ${unread.length} unread` : ''}`}
+    >
+      <Glyph name="news" size={18} />
+      <span>Press</span>
+      {unread.length > 0 && (
+        <span className="press-button-badge" aria-hidden="true">
+          {unread.length}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function TopBar({ game, onMenu, onStats, onPress }: TopBarProps) {
   const stage = useStageStore((s) => s.stage);
   const launch = REGION_BY_ID[game.setup.launchRegionId];
   const compute = spendable(game.compute);
@@ -99,6 +126,7 @@ export function TopBar({ game, onMenu, onStats }: TopBarProps) {
         </span>
       </div>
       <div className="game-topbar-actions">
+        <PressButton game={game} onPress={onPress} />
         <button
           type="button"
           className="btn btn-ghost game-stats-button"

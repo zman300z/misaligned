@@ -115,6 +115,9 @@ const ICONS: Readonly<Record<IconName | ExtraGlyph, ReactNode>> = {
     </>
   ),
   chart: <path d="M4 4v16h16M7 15l4-4 3 3 5-6" />,
+  news: (
+    <path d="M4 5h13v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM17 9h3v9a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4" />
+  ),
   truck: (
     <>
       <path d="M2 7h11v9H2zM13 10h4l3 3v3h-7" />

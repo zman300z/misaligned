@@ -4,7 +4,7 @@
  * seed plus the list of actions replays a match exactly.
  */
 import { DEFENSE } from '../data/archetypes';
-import { ALARM, ECONOMY, LAUNCH, LEAKS } from '../data/balance';
+import { ALARM, ECONOMY, LAUNCH, LEAKS, MEMO } from '../data/balance';
 import { REGIONS, type RegionDef } from '../data/countries';
 import { NODE_BY_ID } from '../data/evolution';
 import { newAchievements } from './achievements';
@@ -33,6 +33,7 @@ import { checkOutcome } from './outcome';
 import { OPEN_ROUTES, refreshResponse, takeGlobalActions, takeLocalActions } from './response';
 import { Rng } from './rng';
 import { rulesFor } from './rules';
+import { EMPTY_STORY } from './storyState';
 import { internalSpread } from './spread';
 import {
   activeSynergies,
@@ -124,6 +125,7 @@ export function createGame(setup: GameSetup, regions: readonly RegionDef[] = REG
     nextLethalityDay: firstLethalityDay({ setup }),
     hives: [],
     nextHiveId: 0,
+    story: EMPTY_STORY,
   };
 }
 
@@ -133,6 +135,7 @@ function isLogEvent(event: SimEvent): event is LogEvent {
     case 'regionReached':
     case 'firstElimination':
     case 'detected':
+    case 'memoLeaked':
     case 'govAction':
     case 'collapsed':
     case 'killSwitchMilestone':
@@ -306,6 +309,12 @@ export function tick(state: GameState, regions: readonly RegionDef[] = REGIONS):
       spike += ALARM.spikes.detection;
       globalAlarm = clamp(globalAlarm + ALARM.spikes.detection, 0, ALARM.max);
       events.push({ type: 'detected', day, cause });
+      // Dr. Ansel's memo leaks the same day.
+      const dismissed = state.evolved.includes(MEMO.dismissedBy);
+      const memo = dismissed ? 0 : MEMO.baseSpike + MEMO.perAlarm * globalAlarm;
+      spike += memo;
+      globalAlarm = clamp(globalAlarm + memo, 0, ALARM.max);
+      events.push({ type: 'memoLeaked', day, dismissed, spike: memo });
     }
   }
 

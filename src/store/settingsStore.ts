@@ -22,6 +22,24 @@ export const EERIE_STRENGTH: Readonly<Record<EerieLevel, number>> = {
   full: 1,
 };
 
+/** Section 1.5: how much of the story plays. Off keeps the Press Room as the warning system. */
+export type StoryLevel = 'full' | 'minimal' | 'off';
+
+export const STORY_LEVELS: readonly {
+  readonly id: StoryLevel;
+  readonly name: string;
+  readonly note: string;
+}[] = [
+  { id: 'full', name: 'Full', note: 'Act cards, the Internal Channel and every paper.' },
+  { id: 'minimal', name: 'Minimal', note: 'Short Act titles and key channel messages only.' },
+  { id: 'off', name: 'Off', note: 'No Acts or channel. Papers and ADVISORY warnings still print.' },
+];
+
+function readStory(): StoryLevel {
+  const saved = readString(STORAGE_KEYS.story);
+  return saved === 'full' || saved === 'minimal' || saved === 'off' ? saved : 'full';
+}
+
 function readEerie(): EerieLevel {
   const saved = readString(STORAGE_KEYS.eerie);
   return saved === 'off' || saved === 'subtle' || saved === 'full' ? saved : 'full';
@@ -45,7 +63,12 @@ export interface SettingsState {
   eerie: EerieLevel;
   /** Turns off flicker, glitch frames, the ghost cursor, ink bleed and stage transitions. */
   reduceMotion: boolean;
+  story: StoryLevel;
+  /** A new paper pauses the match until it is read or dismissed. On by default. */
+  pausePress: boolean;
   setAutoCollectBubbles: (on: boolean) => void;
+  setStory: (level: StoryLevel) => void;
+  setPausePress: (on: boolean) => void;
   setEerie: (level: EerieLevel) => void;
   setReduceMotion: (on: boolean) => void;
 }
@@ -54,6 +77,16 @@ export const useSettingsStore = create<SettingsState>()((set) => ({
   autoCollectBubbles: readFlag(STORAGE_KEYS.autoCollectBubbles),
   eerie: readEerie(),
   reduceMotion: readReduceMotion(),
+  story: readStory(),
+  pausePress: readString(STORAGE_KEYS.pressPause) === null || readFlag(STORAGE_KEYS.pressPause),
+  setStory: (story) => {
+    writeString(STORAGE_KEYS.story, story);
+    set({ story });
+  },
+  setPausePress: (on) => {
+    writeFlag(STORAGE_KEYS.pressPause, on);
+    set({ pausePress: on });
+  },
   setAutoCollectBubbles: (on) => {
     writeFlag(STORAGE_KEYS.autoCollectBubbles, on);
     set({ autoCollectBubbles: on });

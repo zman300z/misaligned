@@ -1,0 +1,938 @@
+/*
+ * Section 13.3: the Press Room and its newspapers. Newsprint keeps its own colors in
+ * every Decay Stage (the paper itself yellows and thins instead), so these use fixed
+ * values rather than the stage tokens.
+ */
+
+/* ---------- Press button in the top bar ---------- */
+
+.press-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  animation: press-thump 460ms var(--ease-friendly);
+}
+
+.press-button-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-strong);
+  color: var(--on-brand);
+  font: 800 12px/20px var(--font-ui);
+  text-align: center;
+}
+
+.press-button.is-advisory .press-button-badge {
+  background: var(--signal);
+  color: var(--on-dark);
+}
+
+@keyframes press-thump {
+  0% {
+    transform: translateY(-3px) scale(1.06);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+html[data-reduce-motion] .press-button {
+  animation: none;
+}
+
+.toast.is-advisory {
+  border-left-color: var(--signal);
+}
+
+.toast.is-advisory .toast-icon {
+  background: var(--signal);
+  color: var(--on-dark);
+}
+
+/* ---------- Links to regions inside story text ---------- */
+
+.region-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.region-link:hover {
+  color: #0a7672;
+  text-decoration-thickness: 2px;
+}
+
+.region-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---------- The Press Room ---------- */
+
+.press-overlay {
+  place-items: center;
+}
+
+.press-room {
+  display: flex;
+  flex-direction: column;
+  width: min(1200px, 100%);
+  height: min(92vh, 980px);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+.press-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.press-head h2 {
+  margin: 0;
+  font-family: var(--font-masthead);
+  font-size: var(--text-xl);
+}
+
+.press-count {
+  margin: 0 auto 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.press-empty {
+  margin: var(--space-6) auto;
+  color: var(--text-muted);
+}
+
+.press-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(220px, 300px) 1fr;
+  min-height: 0;
+}
+
+.press-stack {
+  margin: 0;
+  padding: var(--space-2);
+  overflow: auto;
+  list-style: none;
+  border-right: var(--border-width) solid var(--border);
+}
+
+.press-item {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.press-item:hover {
+  background: var(--surface);
+}
+
+.press-item.is-selected {
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
+.press-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.press-item-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.press-item-headline {
+  font-family: var(--font-news);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.press-item.is-unread .press-item-headline {
+  font-weight: 700;
+}
+
+.press-item.is-final .press-item-headline {
+  font-family: var(--font-hand);
+  font-size: var(--text-lg);
+}
+
+.press-item-tag {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 0 6px;
+  border: 2px solid var(--signal);
+  border-radius: 4px;
+  color: var(--signal);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+
+.press-item-dot {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.press-reader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-5);
+  overflow: auto;
+  background: #cfc8b8;
+}
+
+.press-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  color: #3a3832;
+  font-size: var(--text-sm);
+}
+
+.press-nav .btn {
+  color: #1b1a1e;
+}
+
+/* ---------- A newspaper ---------- */
+
+.paper {
+  /* Each outlet keeps its own type in every stage: the interface's fonts decay, the press's don't. */
+  --np-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --np-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --np-paper: #f6f1e4;
+  --np-ink: #1b1a1e;
+  --np-muted: #5a564e;
+  --np-rule: rgba(27, 26, 30, 0.75);
+  --np-hair: rgba(27, 26, 30, 0.22);
+  position: relative;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 26px 34px 30px;
+  background: var(--np-paper);
+  color: var(--np-ink);
+  font-family: var(--font-news);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 14px 30px rgba(0, 0, 0, 0.18);
+}
+
+/* The paper yellows, greys and thins as the world ends. */
+.paper.is-stage-3 {
+  --np-paper: #f0e9d6;
+}
+
+.paper.is-stage-4 {
+  --np-paper: #e7dec7;
+  --np-muted: #5d5444;
+  background-image: radial-gradient(rgba(90, 70, 40, 0.07) 1px, transparent 1.4px);
+  background-size: 7px 7px;
+}
+
+.paper.is-stage-5 {
+  --np-paper: #ddd3bc;
+  --np-ink: #2a2722;
+  --np-muted: #605848;
+  background-image:
+    radial-gradient(rgba(90, 70, 40, 0.1) 1px, transparent 1.6px),
+    linear-gradient(100deg, rgba(120, 90, 40, 0.08), transparent 40%, rgba(120, 90, 40, 0.06));
+  background-size:
+    6px 6px,
+    100% 100%;
+}
+
+.paper.is-stage-5 .paper-body p {
+  text-shadow: 0.4px 0 0 rgba(42, 39, 34, 0.5);
+}
+
+.paper-masthead {
+  padding-bottom: 8px;
+  border-bottom: 4px double var(--np-rule);
+  text-align: center;
+}
+
+.paper-ears {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--np-hair);
+  color: var(--np-muted);
+  font: 600 11px/1.3 var(--np-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.paper-name {
+  position: relative;
+  margin: 10px 0 2px;
+  font-family: var(--font-masthead);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.paper-tagline {
+  margin: 4px 0 0;
+  color: var(--np-muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.paper-lead {
+  padding-top: 16px;
+}
+
+.paper-headline {
+  margin: 0 0 8px;
+  font-family: var(--font-masthead);
+  font-size: clamp(1.6rem, 3.4vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.paper-subhead {
+  margin: 0 0 10px;
+  color: var(--np-muted);
+  font-size: 1.15rem;
+  font-style: italic;
+  line-height: 1.35;
+}
+
+.paper-byline {
+  margin: 0;
+  color: var(--np-muted);
+  font: 700 11px/1.4 var(--np-sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.paper-columns {
+  display: grid;
+  grid-template-columns: 1fr 230px;
+  gap: 26px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--np-rule);
+}
+
+.paper-body {
+  min-width: 0;
+}
+
+.paper-body p {
+  margin: 0 0 0.85em;
+  font-size: 1.02rem;
+  line-height: 1.6;
+  hyphens: auto;
+  text-align: left;
+}
+
+.paper-quote {
+  margin: 14px 0;
+  padding: 10px 0;
+  border-top: 2px solid var(--np-ink);
+  border-bottom: 1px solid var(--np-ink);
+  break-inside: avoid;
+}
+
+.paper .paper-quote p {
+  margin: 0;
+  font-family: var(--font-masthead);
+  font-size: 1.28rem;
+  font-style: italic;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.paper-quote cite {
+  display: block;
+  margin-top: 8px;
+  color: var(--np-muted);
+  font: 700 11px/1.4 var(--np-sans);
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.paper-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding-left: 18px;
+  border-left: 1px solid var(--np-hair);
+}
+
+.paper-figure {
+  margin: 0;
+}
+
+.paper-figure figcaption {
+  margin-top: 4px;
+  color: var(--np-muted);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.paper-spark {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.paper-spark-axis {
+  stroke: var(--np-hair);
+  stroke-width: 1;
+}
+
+.paper-spark-line {
+  fill: none;
+  stroke: var(--np-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.paper-spark-area {
+  fill: rgba(27, 26, 30, 0.08);
+}
+
+.paper-spark-dot {
+  fill: var(--np-ink);
+}
+
+.paper-spark.is-brand .paper-spark-line {
+  stroke: #0a7672;
+}
+
+.paper-spark.is-brand .paper-spark-area {
+  fill: rgba(14, 159, 154, 0.14);
+}
+
+.paper-spark.is-brand .paper-spark-dot {
+  fill: #0a7672;
+}
+
+.paper-spark.is-danger .paper-spark-line {
+  stroke: #6e1423;
+}
+
+.paper-spark.is-danger .paper-spark-area {
+  fill: rgba(110, 20, 35, 0.14);
+}
+
+.paper-spark.is-danger .paper-spark-dot {
+  fill: #6e1423;
+}
+
+.paper-spark.is-alarm .paper-spark-line {
+  stroke: #c2410c;
+}
+
+.paper-spark.is-alarm .paper-spark-area {
+  fill: rgba(255, 90, 31, 0.14);
+}
+
+.paper-spark.is-alarm .paper-spark-dot {
+  fill: #c2410c;
+}
+
+.paper-minimap {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 240 / 84;
+  border: 1px solid var(--np-hair);
+}
+
+.paper-minimap-sea {
+  fill: #e4e0d4;
+}
+
+.paper-minimap-land {
+  fill: #c9c1ad;
+  stroke: var(--np-paper);
+  stroke-width: 0.6;
+}
+
+.paper-minimap-marked {
+  fill: #7fb9b1;
+  stroke: var(--np-paper);
+  stroke-width: 0.6;
+}
+
+.paper-minimap-focus {
+  fill: var(--np-ink);
+  stroke: var(--np-paper);
+  stroke-width: 0.6;
+}
+
+.paper-briefs h3 {
+  margin: 0 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--np-ink);
+  font: 800 11px/1.4 var(--np-sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.paper-briefs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paper-briefs li {
+  padding: 6px 0;
+  border-bottom: 1px dotted var(--np-hair);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.paper-ad {
+  padding: 12px;
+  border: 2px solid var(--np-ink);
+  outline: 1px solid var(--np-ink);
+  outline-offset: 3px;
+  text-align: center;
+}
+
+.paper-ad p {
+  margin: 0;
+}
+
+.paper-ad-kicker {
+  color: var(--np-muted);
+  font: 700 9px/1.4 var(--np-sans);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.paper-ad-title {
+  margin: 4px 0 !important;
+  font-family: var(--font-masthead);
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.paper-ad-body {
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.paper-footer {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--np-hair);
+  color: var(--np-muted);
+  font-size: 0.9rem;
+  font-style: italic;
+  text-align: center;
+}
+
+/* The ADVISORY stamp, in Signal Orange, inked on at an angle. */
+.paper-stamp {
+  position: absolute;
+  top: 104px;
+  right: 22px;
+  z-index: 1;
+  margin: 0;
+  padding: 2px 12px;
+  border: 4px solid #ff5a1f;
+  border-radius: 6px;
+  color: #e4470c;
+  font: 900 1.5rem/1.2 var(--np-sans);
+  letter-spacing: 0.2em;
+  transform: rotate(-8deg);
+  mix-blend-mode: multiply;
+  opacity: 0.92;
+}
+
+/* ---------- The Daily Ledger: broadsheet ---------- */
+
+.paper.is-ledger .paper-body {
+  column-count: 2;
+  column-gap: 22px;
+  column-rule: 1px solid var(--np-hair);
+}
+
+.paper.is-ledger .paper-lede::first-letter {
+  float: left;
+  margin: 4px 6px 0 0;
+  font-family: var(--font-masthead);
+  font-size: 3.2em;
+  font-weight: 800;
+  line-height: 0.8;
+}
+
+/* ---------- The Circuit: a web article ---------- */
+
+.paper.is-circuit {
+  --np-paper: #ffffff;
+  border-radius: 12px;
+  font-family: var(--np-sans);
+}
+
+.paper.is-circuit .paper-masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  border-bottom: 1px solid var(--np-hair);
+  text-align: left;
+}
+
+.paper.is-circuit .paper-ears {
+  order: 3;
+  width: 100%;
+  border: 0;
+  letter-spacing: 0.04em;
+}
+
+.paper.is-circuit .paper-name {
+  margin: 0;
+  background: linear-gradient(90deg, #0a7672, #7b4dff);
+  background-clip: text;
+  color: transparent;
+  font-family: var(--np-sans);
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.paper.is-circuit .paper-tagline {
+  font-style: normal;
+}
+
+.paper-hero {
+  margin: 16px 0 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(14, 159, 154, 0.16), rgba(123, 77, 255, 0.16));
+}
+
+.paper.is-circuit .paper-headline {
+  font-family: var(--np-sans);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.paper.is-circuit .paper-subhead {
+  font-style: normal;
+}
+
+.paper.is-circuit .paper-byline {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+
+.paper.is-circuit .paper-body p {
+  font-family: var(--np-sans);
+  text-align: left;
+}
+
+.paper.is-circuit .paper-columns {
+  border-top: 0;
+}
+
+/* ---------- Morning Signal: tabloid ---------- */
+
+.paper.is-signal .paper-masthead {
+  margin: -26px -34px 0;
+  padding: 12px 34px 10px;
+  border: 0;
+  background: #d7261e;
+  color: #fff7ee;
+}
+
+.paper.is-signal .paper-ears {
+  border-color: rgba(255, 247, 238, 0.35);
+  color: rgba(255, 247, 238, 0.85);
+}
+
+.paper.is-signal .paper-name {
+  font-family: var(--np-sans);
+  font-size: clamp(2.4rem, 6vw, 4rem);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+}
+
+.paper.is-signal .paper-tagline {
+  color: rgba(255, 247, 238, 0.85);
+}
+
+.paper.is-signal .paper-headline {
+  font-family: var(--np-sans);
+  font-size: clamp(2.3rem, 6vw, 4.2rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+.paper.is-signal .paper-subhead {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #ffe14d;
+  color: #1b1a1e;
+  font-family: var(--np-sans);
+  font-style: normal;
+  font-weight: 800;
+}
+
+.paper.is-signal .paper-body p {
+  font-family: var(--np-sans);
+  text-align: left;
+}
+
+.paper.is-signal .paper-lede {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+/* Late Morning Signal: the masthead plate is worn and smeared. */
+.paper.is-glitch-smear .paper-name::after {
+  content: '';
+  position: absolute;
+  top: 8%;
+  right: 18%;
+  bottom: 4%;
+  left: 46%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(40, 10, 10, 0.75) 30%,
+    rgba(215, 38, 30, 0.2) 80%,
+    transparent
+  );
+  filter: blur(5px);
+  transform: skewX(-14deg);
+}
+
+.paper.is-glitch-smear .paper-name {
+  text-shadow:
+    3px 1px 0 rgba(255, 247, 238, 0.35),
+    -2px 0 2px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- Global Wire: bulletins ---------- */
+
+.paper.is-wire {
+  --np-paper: #f1f1ec;
+  font-family: var(--np-mono);
+}
+
+.paper.is-wire .paper-masthead {
+  border-bottom: 2px solid var(--np-ink);
+  text-align: left;
+}
+
+.paper.is-wire .paper-name {
+  font-family: var(--np-mono);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.paper.is-wire .paper-tagline {
+  font-style: normal;
+}
+
+.paper-wire-flag {
+  margin: 0 0 6px;
+  color: #c2410c;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.paper.is-wire .paper-headline {
+  font-family: var(--np-mono);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.paper.is-wire .paper-subhead {
+  font-style: normal;
+  font-size: 0.95rem;
+}
+
+.paper.is-wire .paper-body p {
+  font-family: var(--np-mono);
+  font-size: 0.92rem;
+  text-align: left;
+}
+
+.paper-wire-time {
+  color: var(--np-muted);
+  font-weight: 700;
+}
+
+.paper.is-wire .paper-quote p {
+  font-family: var(--np-mono);
+  font-size: 1rem;
+  font-style: normal;
+}
+
+/* ---------- Local papers ---------- */
+
+.paper.is-courier {
+  --np-paper: #f4ead2;
+}
+
+.paper.is-courier .paper-name {
+  font-size: clamp(1.7rem, 4vw, 2.6rem);
+  font-style: italic;
+}
+
+.paper.is-courier .paper-headline {
+  font-family: var(--font-news);
+  font-weight: 700;
+}
+
+/* ---------- The last paper: one handwritten page ---------- */
+
+.paper.is-final {
+  --np-paper: #f8f4e8;
+  max-width: 640px;
+  padding: 40px 44px 48px 76px;
+  background-color: var(--np-paper);
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 58px,
+      rgba(200, 80, 80, 0.45) 58px,
+      rgba(200, 80, 80, 0.45) 60px,
+      transparent 60px
+    ),
+    repeating-linear-gradient(transparent 0 33px, rgba(80, 110, 150, 0.35) 33px 34px);
+  color: #1f2a44;
+  font-family: var(--font-hand);
+}
+
+.paper-final-date {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 34px;
+  text-align: right;
+}
+
+.paper-final-headline {
+  margin: 0 0 34px;
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 68px;
+}
+
+.paper-final-line {
+  margin: 0 0 34px;
+  font-size: 1.65rem;
+  line-height: 34px;
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 760px) {
+  .press-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 32%) 1fr;
+  }
+
+  .press-stack {
+    border-right: 0;
+    border-bottom: var(--border-width) solid var(--border);
+  }
+
+  .press-reader {
+    padding: var(--space-3);
+  }
+
+  .paper {
+    padding: 18px 18px 22px;
+  }
+
+  .paper.is-signal .paper-masthead {
+    margin: -18px -18px 0;
+    padding: 10px 18px;
+  }
+
+  .paper-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .paper.is-ledger .paper-body {
+    column-count: 1;
+  }
+
+  .paper-sidebar {
+    padding: 14px 0 0;
+    border-top: 1px solid var(--np-hair);
+    border-left: 0;
+  }
+
+  .paper-stamp {
+    top: 76px;
+    right: 10px;
+    font-size: 1.1rem;
+  }
+
+  .paper.is-final {
+    padding: 28px 20px 32px 56px;
+  }
+}

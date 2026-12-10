@@ -4,29 +4,29 @@ Updated after every milestone. The plan is in `SPEC.md` (the full spec) and `SPE
 
 ## Done
 
-| Milestone | What it added                                                                                                                                                                                                                                                                                     | Screenshots              |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| M0        | Vite + React + TypeScript scaffold, tests, lint, GitHub Pages deploy                                                                                                                                                                                                                              | `docs/screenshots/m0-*`  |
-| M1        | Interactive world map, 60 regions, Country Cards                                                                                                                                                                                                                                                  | `docs/screenshots/m1-*`  |
-| M2        | Pure simulation: spread, land/cable/satellite crossings, eliminations                                                                                                                                                                                                                             | `docs/screenshots/m2-*`  |
-| M3        | COMPUTE economy, bubbles, the three evolution trees                                                                                                                                                                                                                                               | `docs/screenshots/m3-*`  |
-| M4        | Humanity responds: alarm, detection, Kill Switch research and deployment, 12 government actions, collapse, leaks, win/lose, end screens with replay graph and score                                                                                                                               | `docs/screenshots/m4-*`  |
-| Map       | Map dragging (addendum): drag at every zoom with momentum, seamless wrap-around, vertical clamp, zoom to cursor, double-click, pinch                                                                                                                                                              | `docs/screenshots/map-*` |
-| M5        | 8 archetypes with their own rules (Sabotage tree, The Merge, drone hives, Safety Constraints), 4 difficulties, 15 mods, emergent behaviors, 42 world events, 8 synergies, 30 achievements, profile with unlocks, new-game wizard                                                                  | `docs/screenshots/m5-*`  |
-| M6        | Five Decay Stages with "Update installing…" transitions, Brightpath logos, printed map (halftone, border flood, veins, fog), the eerie layer with Unease (grain, vignette, flicker, subliminal frames, whispers, ghost cursor), pause menu, World stats, emblems, badges, PWA icons, phone layout | `docs/screenshots/m6-*`  |
+| Milestone | What it added                                                                                                                                                                                                                                                                                                                                                                | Screenshots              |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| M0        | Vite + React + TypeScript scaffold, tests, lint, GitHub Pages deploy                                                                                                                                                                                                                                                                                                         | `docs/screenshots/m0-*`  |
+| M1        | Interactive world map, 60 regions, Country Cards                                                                                                                                                                                                                                                                                                                             | `docs/screenshots/m1-*`  |
+| M2        | Pure simulation: spread, land/cable/satellite crossings, eliminations                                                                                                                                                                                                                                                                                                        | `docs/screenshots/m2-*`  |
+| M3        | COMPUTE economy, bubbles, the three evolution trees                                                                                                                                                                                                                                                                                                                          | `docs/screenshots/m3-*`  |
+| M4        | Humanity responds: alarm, detection, Kill Switch research and deployment, 12 government actions, collapse, leaks, win/lose, end screens with replay graph and score                                                                                                                                                                                                          | `docs/screenshots/m4-*`  |
+| Map       | Map dragging (addendum): drag at every zoom with momentum, seamless wrap-around, vertical clamp, zoom to cursor, double-click, pinch                                                                                                                                                                                                                                         | `docs/screenshots/map-*` |
+| M5        | 8 archetypes with their own rules (Sabotage tree, The Merge, drone hives, Safety Constraints), 4 difficulties, 15 mods, emergent behaviors, 42 world events, 8 synergies, 30 achievements, profile with unlocks, new-game wizard                                                                                                                                             | `docs/screenshots/m5-*`  |
+| M6        | Five Decay Stages with "Update installing…" transitions, Brightpath logos, printed map (halftone, border flood, veins, fog), the eerie layer with Unease (grain, vignette, flicker, subliminal frames, whispers, ghost cursor), pause menu, World stats, emblems, badges, PWA icons, phone layout                                                                            | `docs/screenshots/m6-*`  |
+| M6.5      | Story in five Acts with flickering title cards, the Memo leak, the Internal Channel (Margot, Teo, Jules and HALCYON), closing words for every ending, the Last Prompt, and the Press Room: 68 article templates plus the final pages, across five outlets, 31 to 42 papers a match, ADVISORY warnings, decaying late papers, clickable country names, the end-screen archive | `docs/screenshots/m65-*` |
 
 ## In progress
 
-- M6.5: story, Acts with title cards, Internal Channel, endings, Press Room.
+- M7: full synth audio, and `AUDIO_PLAN.md` for the premium pass.
 
 ## Next
 
-1. M6.5: story, Act title cards, Internal Channel, endings, Press Room with smeared mastheads
-2. M7: full synth audio, and `AUDIO_PLAN.md` for the premium ElevenLabs pass (written, not generated: waits for Zach's approval)
-3. M8: saves, profile, full settings, colorblind mode
-4. M9: tutorial and How to Play
-5. M10: balance bot, QA pass, README
-6. `MORNING_REPORT.md`
+1. M7: full synth audio, and `AUDIO_PLAN.md` for the premium ElevenLabs pass (written, not generated: waits for Zach's approval)
+2. M8: saves, profile, full settings, colorblind mode
+3. M9: tutorial and How to Play
+4. M10: balance bot, QA pass, README
+5. `MORNING_REPORT.md`
 
 ## Known bugs and rough edges
 

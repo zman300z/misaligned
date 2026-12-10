@@ -13,12 +13,13 @@ interface PauseMenuProps {
   game: GameState;
   onResume: () => void;
   onStats: () => void;
+  onPress: () => void;
   onHelp: () => void;
   onQuit: () => void;
 }
 
 /** The pause menu: the match stops while it is open. */
-export function PauseMenu({ game, onResume, onStats, onHelp, onQuit }: PauseMenuProps) {
+export function PauseMenu({ game, onResume, onStats, onPress, onHelp, onQuit }: PauseMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref, onResume);
   const stage = useStageStore((s) => s.stage);
@@ -53,6 +54,9 @@ export function PauseMenu({ game, onResume, onStats, onHelp, onQuit }: PauseMenu
           </button>
           <button type="button" className="btn" onClick={onStats}>
             World stats
+          </button>
+          <button type="button" className="btn" onClick={onPress}>
+            Press Room
           </button>
           <button type="button" className="btn" onClick={onHelp}>
             How to Play

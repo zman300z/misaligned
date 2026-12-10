@@ -17,6 +17,7 @@ const KIND_LABELS: Readonly<Record<Toast['kind'], string>> = {
   event: 'World event',
   hive: 'Swarm',
   warning: 'Warning',
+  advisory: 'ADVISORY edition',
 };
 
 const KIND_ICONS: Readonly<Record<Toast['kind'], IconName>> = {
@@ -25,6 +26,7 @@ const KIND_ICONS: Readonly<Record<Toast['kind'], IconName>> = {
   event: 'globe',
   hive: 'drone',
   warning: 'bolt',
+  advisory: 'news',
 };
 
 function ToastCard({ toast }: { toast: Toast }) {

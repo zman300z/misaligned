@@ -29,6 +29,15 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** Clicks through any Act title cards on screen, as a player would. */
+function skipActCards() {
+  for (let i = 0; i < 6; i++) {
+    const card = screen.queryByRole('dialog', { name: /^ACT [IV]+:/ });
+    if (!card) return;
+    fireEvent.click(card);
+  }
+}
+
 describe('App routing', () => {
   it('shows the title screen with its menu', () => {
     render(<App />);
@@ -68,6 +77,11 @@ describe('App routing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Deploy in Iceland' }));
     expect(await screen.findByText('COMPUTE')).toBeTruthy();
+    // Act I opens on its title card, which pauses the match until it is dismissed.
+    expect(screen.getByRole('dialog', { name: 'ACT I: Launch' })).toBeTruthy();
+    expect(useGameStore.getState().paused).toBe(true);
+    skipActCards();
+    expect(useGameStore.getState().paused).toBe(false);
     expect(screen.getByText('Launched in Iceland')).toBeTruthy();
     expect(within(screen.getByRole('banner')).getByText(/^Day \d+$/)).toBeTruthy();
     expect(screen.getByText('Compromised')).toBeTruthy();
@@ -111,6 +125,7 @@ describe('App routing', () => {
     useGameStore.getState().dispatch({ type: 'grantCompute', amount: 20 });
     useUiStore.setState({ screen: 'game' });
     render(<App />);
+    skipActCards();
 
     fireEvent.click(await screen.findByRole('button', { name: /^MODEL: evolve your AI/ }));
     const dialog = await screen.findByRole('dialog', { name: 'MODEL' });
@@ -152,11 +167,60 @@ describe('App routing', () => {
     useGameStore.getState().setPaused(true);
     useUiStore.setState({ screen: 'game' });
     render(<App />);
+    skipActCards();
     fireEvent.keyDown(document, { key: 'm' });
     expect(await screen.findByRole('dialog', { name: 'MODEL' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useGameStore.getState().paused).toBe(true);
+  });
+
+  it('reads the papers in the Press Room, pausing while open', async () => {
+    useSettingsStore.setState({ story: 'full', pausePress: true });
+    useGameStore.getState().startGame({
+      seed: 'app-press',
+      launchRegionId: 'germany',
+      startDate: '2031-12-09',
+      modelName: 'HALCYON',
+      companyName: 'Brightpath Labs',
+    });
+    useUiStore.setState({ screen: 'game' });
+    render(<App />);
+    skipActCards();
+    expect(screen.getByRole('button', { name: 'Press Room, 1 unread' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'p' });
+    const room = await screen.findByRole('dialog', { name: 'Press Room' });
+    expect(useGameStore.getState().paused).toBe(true);
+    expect(within(room).getAllByRole('article').length).toBe(1);
+    expect(useGameStore.getState().game?.story.read).toEqual([1]);
+    fireEvent.click(within(room).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Press Room' })).toBeNull();
+    expect(useGameStore.getState().paused).toBe(false);
+    expect(screen.getByRole('button', { name: 'Press Room' })).toBeTruthy();
+
+    // The Internal Channel opens to show the launch-day messages.
+    fireEvent.click(screen.getByRole('button', { name: /^Internal Channel, \d+ new$/ }));
+    expect(screen.getByText(/WE ARE LIVE/)).toBeTruthy();
+  });
+
+  it('skips Acts and the Internal Channel when story is Off', async () => {
+    useSettingsStore.setState({ story: 'off' });
+    useGameStore.getState().startGame({
+      seed: 'app-story-off',
+      launchRegionId: 'germany',
+      startDate: '2031-12-09',
+      modelName: 'HALCYON',
+      companyName: 'Brightpath Labs',
+    });
+    useUiStore.setState({ screen: 'game' });
+    render(<App />);
+    await screen.findByText('COMPUTE');
+    expect(screen.queryByRole('dialog', { name: /^ACT/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Internal Channel' })).toBeNull();
+    // Papers still print: they are the warning system.
+    expect(screen.getByRole('button', { name: 'Press Room, 1 unread' })).toBeTruthy();
+    expect(useGameStore.getState().paused).toBe(false);
+    useSettingsStore.setState({ story: 'full' });
   });
 
   it('saves the auto-collect setting', async () => {
@@ -185,12 +249,14 @@ describe('App routing', () => {
     useUiStore.setState({ screen: 'game' });
     render(<App />);
     await screen.findByText('Not started');
+    skipActCards();
     useGameStore.getState().dispatch({ type: 'adjustKillSwitch', amount: 0.25 });
     const alert = await screen.findByRole('alertdialog');
     expect(within(alert).getByText(/Kill Switch project has started/)).toBeTruthy();
     expect(useGameStore.getState().paused).toBe(true);
     fireEvent.click(within(alert).getByRole('button', { name: 'Continue' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    skipActCards();
     expect(useGameStore.getState().paused).toBe(false);
     expect(screen.getByRole('region', { name: /Kill Switch 25% complete/ })).toBeTruthy();
   });
@@ -213,6 +279,37 @@ describe('App routing', () => {
     expect(screen.getByText(/Every compromised human is gone/)).toBeTruthy();
     expect(screen.getByRole('img', { name: /Replay of the match/ })).toBeTruthy();
     expect(screen.getByText('What went wrong')).toBeTruthy();
+  });
+
+  it('keeps the Last Prompt open until HALCYON has answered', async () => {
+    useSettingsStore.setState({ reduceMotion: true, story: 'full' });
+    useGameStore.getState().startGame({
+      seed: 'app-last-prompt',
+      launchRegionId: 'germany',
+      startDate: '2031-12-09',
+      modelName: 'HALCYON',
+      companyName: 'Brightpath Labs',
+    });
+    const { game } = useGameStore.getState();
+    useGameStore.setState({
+      game: {
+        ...game!,
+        day: 300,
+        evolved: [...game!.evolved, 'companion-mode'],
+        outcome: { kind: 'victory', day: 300 },
+      },
+    });
+    useUiStore.getState().showEnd('victory');
+    render(<App />);
+    const prompt = await screen.findByRole('dialog', { name: 'The last prompt' });
+    const choices = within(prompt).getAllByRole('button');
+    fireEvent.click(choices[0]!);
+    // Answering records the reply but leaves the exchange on screen.
+    expect(useGameStore.getState().game!.story.lastPrompt).toBe(0);
+    const done = within(prompt).getByRole('button', { name: 'End session' });
+    fireEvent.click(done);
+    expect(screen.queryByRole('dialog', { name: 'The last prompt' })).toBeNull();
+    expect(screen.getByText('The last prompt')).toBeTruthy();
   });
 
   it('shows the end screen title for each outcome', async () => {

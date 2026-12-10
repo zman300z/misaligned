@@ -211,10 +211,21 @@ export interface BotResult {
   readonly strikeDay: number | null;
 }
 
-export function playMatch(strategy: Strategy, setup: GameSetup, maxDays = 2000): BotResult {
+/**
+ * Plays a match. `observe`, if given, runs once a day after the bot's moves and the
+ * tick, with the state the day started from (the story layer uses it).
+ */
+export function playMatch(
+  strategy: Strategy,
+  setup: GameSetup,
+  maxDays = 2000,
+  observe?: (dayStart: GameState | null, state: GameState) => GameState,
+): BotResult {
   let s = createGame(setup);
+  if (observe) s = observe(null, s);
   let strikeDay: number | null = null;
   for (let d = 0; d < maxDays && !s.outcome; d++) {
+    const dayStart = s;
     for (const b of s.bubbles) {
       if (b.kind === 'compute' || strategy.popLeaks) {
         s = applyAction(s, { type: 'collectBubble', bubbleId: b.id });
@@ -232,6 +243,7 @@ export function playMatch(strategy: Strategy, setup: GameSetup, maxDays = 2000):
       s = buyFrom(s, strategy.build);
     }
     s = tick(s);
+    if (observe) s = observe(dayStart, s);
   }
   return { state: s, strikeDay };
 }

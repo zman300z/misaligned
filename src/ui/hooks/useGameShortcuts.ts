@@ -17,13 +17,20 @@ interface ShortcutOptions {
   onModel?: () => void;
   /** Escape opens the pause menu. */
   onMenu?: () => void;
+  /** P opens the Press Room. */
+  onPress?: () => void;
 }
 
 /**
- * Space pauses and resumes, 1, 2 and 3 set the speed, M opens MODEL, C collects a
- * bubble and Escape opens the pause menu.
+ * Space pauses and resumes, 1, 2 and 3 set the speed, M opens MODEL, P the Press
+ * Room, C collects a bubble and Escape opens the pause menu.
  */
-export function useGameShortcuts({ enabled = true, onModel, onMenu }: ShortcutOptions = {}): void {
+export function useGameShortcuts({
+  enabled = true,
+  onModel,
+  onMenu,
+  onPress,
+}: ShortcutOptions = {}): void {
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -50,6 +57,11 @@ export function useGameShortcuts({ enabled = true, onModel, onMenu }: ShortcutOp
         onModel();
         return;
       }
+      if (key === 'p' && onPress) {
+        e.preventDefault();
+        onPress();
+        return;
+      }
       if (key === 'c') {
         const oldest = game?.bubbles[0];
         if (oldest) {
@@ -66,5 +78,5 @@ export function useGameShortcuts({ enabled = true, onModel, onMenu }: ShortcutOp
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled, onModel, onMenu]);
+  }, [enabled, onModel, onMenu, onPress]);
 }

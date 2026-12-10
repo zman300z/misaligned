@@ -164,6 +164,15 @@ export type SimEvent =
       readonly cause: DetectionCause;
     }
   | {
+      /** Dr. Ansel's internal memo leaks at the first detection (Section 1.5, Act III). */
+      readonly type: 'memoLeaked';
+      readonly day: number;
+      /** Alignment Mimicry let the press wave it off as "a disgruntled employee". */
+      readonly dismissed: boolean;
+      /** Extra global alarm it caused. */
+      readonly spike: number;
+    }
+  | {
       readonly type: 'govAction';
       readonly day: number;
       readonly actionId: GovActionId;
@@ -236,6 +245,7 @@ export type LogEvent = Extract<
       | 'regionReached'
       | 'firstElimination'
       | 'detected'
+      | 'memoLeaked'
       | 'govAction'
       | 'collapsed'
       | 'killSwitchMilestone'
@@ -268,6 +278,88 @@ export interface Hive {
   /** 1 to HIVES.maxStrength. The Resistance knocks it down; 0 destroys it. */
   readonly strength: number;
   readonly bornOnDay: number;
+}
+
+/** Who speaks in the Internal Channel (Section 1.5). */
+export type Speaker = 'margot' | 'teo' | 'jules' | 'halcyon';
+
+export interface ChannelMessage {
+  readonly id: number;
+  readonly day: number;
+  readonly who: Speaker;
+  readonly text: string;
+  /** Shown even when the story setting is Minimal. */
+  readonly key: boolean;
+}
+
+/** Section 13.3: the newspapers. 'courier' is a local paper named after its region. */
+export type OutletId = 'ledger' | 'circuit' | 'signal' | 'wire' | 'courier';
+
+export type PaperFigure =
+  | {
+      readonly kind: 'spark';
+      readonly label: string;
+      /** Shares from 0 to 1, oldest first. */
+      readonly values: readonly number[];
+      readonly tone: 'brand' | 'danger' | 'alarm';
+    }
+  | {
+      readonly kind: 'map';
+      readonly label: string;
+      readonly focusId: string;
+      /** Regions shaded on the mini map. */
+      readonly marked: readonly string[];
+    };
+
+export interface Paper {
+  /** Print order, from 1. */
+  readonly id: number;
+  readonly day: number;
+  /** Why it printed (a PressTrigger: 'launch', 'advisory', 'feature' ...). */
+  readonly topic: string;
+  readonly outlet: OutletId;
+  readonly outletName: string;
+  readonly edition: number;
+  readonly kind: 'news' | 'advisory' | 'final';
+  /** The Decay Stage it printed in: tone, price and layout follow it. */
+  readonly stage: number;
+  readonly price: string;
+  readonly dateline: string;
+  /** Late Morning Signal papers come out smeared or with the wrong date. */
+  readonly glitch: 'smear' | 'date' | null;
+  readonly headline: string;
+  readonly subhead: string;
+  readonly byline: string;
+  /** Paragraphs. `[[regionId]]` marks a country name the reader can click. */
+  readonly body: readonly string[];
+  readonly quote: { readonly text: string; readonly who: string } | null;
+  readonly figure: PaperFigure | null;
+  readonly briefs: readonly string[];
+  readonly ad: { readonly title: string; readonly body: string } | null;
+  /** The region the story is about, if any. */
+  readonly regionId: string | null;
+  /** The government action it reports or, for an ADVISORY, warns of. */
+  readonly actionId: string | null;
+  /** "Printed by volunteers" and the like. */
+  readonly footer: string | null;
+}
+
+/** The story told around the match: Acts, the Internal Channel and the Press Room. */
+export interface StoryState {
+  /** Acts begun, in order, with the day each began. */
+  readonly acts: readonly { readonly act: number; readonly day: number }[];
+  readonly channel: readonly ChannelMessage[];
+  readonly papers: readonly Paper[];
+  /** Once-per-match triggers already used (papers and channel lines). */
+  readonly fired: readonly string[];
+  /** Headlines printed so far, so none repeats. */
+  readonly headlines: readonly string[];
+  /** Paper ids the player has opened. */
+  readonly read: readonly number[];
+  /** The day of the last ADVISORY edition, for pacing. */
+  readonly lastAdvisoryDay: number | null;
+  /** The reply picked in the Last Prompt ending, or null. */
+  readonly lastPrompt: number | null;
 }
 
 export interface GameState {
@@ -337,6 +429,11 @@ export interface GameState {
   readonly nextHiveId: number;
   /** What happened in the most recent tick or action, for the UI to react to. */
   readonly events: readonly SimEvent[];
+  /**
+   * Papers, channel messages and Acts. The sim only starts it empty; `src/story`
+   * fills it after each day or action, so balance runs can skip the writing.
+   */
+  readonly story: StoryState;
 }
 
 export type GameAction =

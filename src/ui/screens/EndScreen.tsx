@@ -3,7 +3,10 @@
  * show what went wrong. Every ending gets the replay graph, the numbers and the
  * headlines that told the story.
  */
+import { useState } from 'react';
+
 import { ACHIEVEMENT_BY_ID } from '../../data/achievements';
+import { SPEAKERS } from '../../data/channel';
 import { ARCHETYPE_BY_ID } from '../../data/archetypes';
 import { MOD_BY_ID } from '../../data/mods';
 import { useGameStore } from '../../store/gameStore';
@@ -16,6 +19,11 @@ import { formatGameDate, formatInteger } from '../format';
 import type { GameState } from '../../sim/types';
 import { AchievementBadge } from '../art/AchievementBadge';
 import { ArchetypeEmblem } from '../art/ArchetypeEmblem';
+import { useSettingsStore } from '../../store/settingsStore';
+import { endingWords, hasLastPrompt, lastPromptFor } from '../../story/cards';
+import { Newsstand } from '../press/Newsstand';
+import { Avatar } from '../story/Avatar';
+import { LastPrompt } from '../story/LastPrompt';
 
 const MEDAL_NAMES = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
 
@@ -110,7 +118,41 @@ function UnlockNotices({ game }: { game: GameState }) {
   );
 }
 
+/** Section 1.5: the last word on the match, from whoever is left to say it. */
+function EndingWords({ game }: { game: GameState }) {
+  const kind = game.outcome?.kind;
+  if (!kind) return null;
+  const words = endingWords(kind);
+  const speaker = SPEAKERS[words.who];
+  const exchange = game.story.lastPrompt;
+  const script = exchange !== null ? lastPromptFor(game) : null;
+  const chosen = script && exchange !== null ? script.replies[exchange] : undefined;
+  return (
+    <section className="end-words card" aria-label="Last words">
+      <div className="end-words-message">
+        <Avatar who={words.who} size={36} />
+        <div>
+          <p className="end-words-who">
+            {words.who === 'halcyon' ? game.setup.modelName : speaker.name}
+            <span>{speaker.role}</span>
+          </p>
+          <p className="end-words-text">{words.text}</p>
+        </div>
+      </div>
+      {script && chosen && (
+        <div className="end-words-prompt">
+          <p className="end-words-kicker">The last prompt</p>
+          <p className="end-words-human">“{script.message}”</p>
+          <p className="end-words-reply">“{chosen.text}”</p>
+          <p className="end-words-after">{chosen.after}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Report({ game, report }: { game: GameState; report: MatchReport }) {
+  const storyOn = useSettingsStore((s) => s.story) !== 'off';
   return (
     <div className={`end-report is-${report.kind}`}>
       <p className="end-dateline">
@@ -134,6 +176,7 @@ function Report({ game, report }: { game: GameState; report: MatchReport }) {
           )}
         </div>
         <aside className="end-side">
+          {storyOn && <EndingWords game={game} />}
           <ScoreCard report={report} />
           <UnlockNotices game={game} />
           {report.tips.length > 0 && (
@@ -170,6 +213,19 @@ export function EndScreen() {
   const game = useGameStore((s) => s.game);
   const report = game ? matchReport(game) : null;
   const title = report?.title ?? (outcome ? OUTCOME_TITLES[outcome] : 'MATCH OVER');
+  const storyLevel = useSettingsStore((s) => s.story);
+  const reduceMotion = useSettingsStore((s) => s.reduceMotion);
+  const answerLastPrompt = useGameStore((s) => s.answerLastPrompt);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  // The secret ending plays once, over the report, unless story is Off. Decided when
+  // the screen opens, so answering doesn't close it before HALCYON replies.
+  const [showPrompt, setShowPrompt] = useState(
+    () =>
+      game !== null &&
+      storyLevel !== 'off' &&
+      hasLastPrompt(game) &&
+      game.story.lastPrompt === null,
+  );
 
   return (
     <div className={`screen-shell end-screen is-${report?.kind ?? outcome ?? 'over'}`}>
@@ -184,7 +240,32 @@ export function EndScreen() {
           </button>
         </div>
       </header>
+      {game && game.story.papers.length > 0 && (
+        <button type="button" className="end-archive-button" onClick={() => setArchiveOpen(true)}>
+          <span className="end-archive-kicker">
+            {game.story.papers.length} papers, Day 0 to Day {game.day}
+          </span>
+          Read the history of the end of the world
+        </button>
+      )}
       {game && report && <Report game={game} report={report} />}
+      {archiveOpen && game && (
+        <Newsstand
+          papers={game.story.papers}
+          read={game.story.read}
+          archive
+          onClose={() => setArchiveOpen(false)}
+        />
+      )}
+      {showPrompt && game && (
+        <LastPrompt
+          script={lastPromptFor(game)}
+          modelName={game.setup.modelName}
+          reduceMotion={reduceMotion}
+          onReply={answerLastPrompt}
+          onDone={() => setShowPrompt(false)}
+        />
+      )}
     </div>
   );
 }

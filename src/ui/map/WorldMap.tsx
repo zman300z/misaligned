@@ -32,6 +32,7 @@ import {
   type ViewLimits,
 } from './view';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { onFocusRegion } from './focusBus';
 
 export interface WorldMapProps {
   /** Fill color per region id. Regions not listed are drawn as plain land. Memoize this. */
@@ -410,6 +411,26 @@ export function WorldMap({
       glide.current = state;
     },
     [stopGlide],
+  );
+
+  // A region named in a paper or the Internal Channel: glide over to it.
+  useEffect(
+    () =>
+      onFocusRegion((regionId) => {
+        const region = layout.regionById.get(regionId);
+        if (!region) return;
+        changeView(
+          (v) =>
+            centerOn(
+              region.anchor,
+              Math.max(v.k, fitZoom(limitsRef.current) * 2.5),
+              limitsRef.current,
+              false,
+            ),
+          !reduceMotion,
+        );
+      }),
+    [layout, changeView, reduceMotion],
   );
 
   // Wheel zoom needs a non-passive listener so the page doesn't scroll.

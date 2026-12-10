@@ -21,6 +21,7 @@ import {
   KNOCKBACK_HEADLINES,
   LAUNCH_HEADLINES,
   LIVE_HEADLINES,
+  MEMO_HEADLINES,
   MILESTONE_HEADLINES,
   REACHED_HEADLINES,
   SYNERGY_HEADLINES,
@@ -100,6 +101,8 @@ function templatesFor(
       return { list: FIRST_ELIMINATION_HEADLINES, region: event.regionId };
     case 'detected':
       return { list: DETECTED_HEADLINES[event.cause], region: game.setup.launchRegionId };
+    case 'memoLeaked':
+      return { list: MEMO_HEADLINES[event.dismissed ? 'dismissed' : 'leaked'] };
     case 'govAction':
       return { list: [govAction(event.actionId).headline], region: event.regionId };
     case 'collapsed':

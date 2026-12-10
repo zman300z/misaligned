@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type ToastKind = 'achievement' | 'synergy' | 'event' | 'hive' | 'warning';
+export type ToastKind = 'achievement' | 'synergy' | 'event' | 'hive' | 'warning' | 'advisory';
 
 export interface Toast {
   readonly id: number;
