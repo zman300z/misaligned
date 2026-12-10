@@ -26,9 +26,24 @@ export interface WorldMapProps {
   renderTooltip?: (regionId: string) => ReactNode;
   className?: string;
   label?: string;
+  /** Regions drawn dark with a static texture (collapsed). Memoize this. */
+  staticIds?: readonly string[];
   /** Layers drawn over the map, such as the effects canvas. They can call useMapProjector(). */
   children?: ReactNode;
 }
+
+/** A fixed tile of television static for collapsed regions: same noise every render. */
+const STATIC_DOTS = (() => {
+  const dots: { x: number; y: number; o: number }[] = [];
+  let seed = 7;
+  const next = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let i = 0; i < 90; i++)
+    dots.push({ x: next() * 12, y: next() * 12, o: 0.25 + next() * 0.6 });
+  return dots;
+})();
 
 const DRAG_THRESHOLD_PX = 5;
 const BUTTON_ZOOM = 1.6;
@@ -79,6 +94,7 @@ export function WorldMap({
   renderTooltip,
   className,
   label = 'World map',
+  staticIds,
   children,
 }: WorldMapProps) {
   const layout = getMapLayout();
@@ -89,6 +105,7 @@ export function WorldMap({
   const ids = useId();
   // React's ids contain colons, which are awkward inside url(#…) references.
   const oceanPatternId = `${ids.replace(/:/g, '')}-ocean`;
+  const staticPatternId = `${ids.replace(/:/g, '')}-static`;
 
   const [view, setView] = useState<View>(IDENTITY_VIEW);
   const [animating, setAnimating] = useState(false);
@@ -329,6 +346,25 @@ export function WorldMap({
           >
             <circle cx="1.5" cy="1.5" r="0.55" className="map-ocean-dot" />
           </pattern>
+          <pattern
+            id={staticPatternId}
+            width="12"
+            height="12"
+            patternUnits="userSpaceOnUse"
+            patternTransform={`scale(${1 / view.k})`}
+          >
+            {STATIC_DOTS.map((d, i) => (
+              <rect
+                key={i}
+                className="map-static-dot"
+                x={d.x}
+                y={d.y}
+                width="0.9"
+                height="0.9"
+                opacity={d.o}
+              />
+            ))}
+          </pattern>
         </defs>
         <g
           ref={viewportRef}
@@ -354,6 +390,14 @@ export function WorldMap({
           <path d={layout.graticuleD} className="map-graticule" />
           <path d={layout.inertD} className="map-inert" />
           <RegionLayer regions={layout.regions} fills={fills} />
+          {staticIds && staticIds.length > 0 && (
+            <g className="map-static" fill={`url(#${staticPatternId})`}>
+              {staticIds.map((id) => {
+                const region = layout.regionById.get(id);
+                return region ? <path key={id} d={region.d} /> : null;
+              })}
+            </g>
+          )}
           <path d={layout.interiorBordersD} className="map-interior-borders" />
           {hovered && <path d={hovered.d} className="map-region-hover" />}
           {selected && <path d={selected.d} className="map-region-selected" />}

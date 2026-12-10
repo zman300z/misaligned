@@ -69,7 +69,7 @@ describe('App routing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Deploy in Iceland' }));
     expect(await screen.findByText('COMPUTE')).toBeTruthy();
     expect(screen.getByText('Launched in Iceland')).toBeTruthy();
-    expect(screen.getByText(/^Day \d+$/)).toBeTruthy();
+    expect(within(screen.getByRole('banner')).getByText(/^Day \d+$/)).toBeTruthy();
     expect(screen.getByText('Compromised')).toBeTruthy();
 
     // Speed controls: 1x is on at the start, Pause toggles, 3x resumes at triple speed.
@@ -172,6 +172,47 @@ describe('App routing', () => {
     expect(localStorage.getItem('misaligned:auto-collect-bubbles')).toBe('1');
     fireEvent.click(toggle);
     expect(useSettingsStore.getState().autoCollectBubbles).toBe(false);
+  });
+
+  it('breaks the news when humanity notices, pausing until Continue', async () => {
+    useGameStore.getState().startGame({
+      seed: 'app-breaking',
+      launchRegionId: 'germany',
+      startDate: '2031-12-09',
+      modelName: 'HALCYON',
+      companyName: 'Brightpath Labs',
+    });
+    useUiStore.setState({ screen: 'game' });
+    render(<App />);
+    await screen.findByText('Not started');
+    useGameStore.getState().dispatch({ type: 'adjustKillSwitch', amount: 0.25 });
+    const alert = await screen.findByRole('alertdialog');
+    expect(within(alert).getByText(/Kill Switch project has started/)).toBeTruthy();
+    expect(useGameStore.getState().paused).toBe(true);
+    fireEvent.click(within(alert).getByRole('button', { name: 'Continue' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useGameStore.getState().paused).toBe(false);
+    expect(screen.getByRole('region', { name: /Kill Switch 25% complete/ })).toBeTruthy();
+  });
+
+  it('reports a finished match on the end screen', async () => {
+    useGameStore.getState().startGame({
+      seed: 'app-end',
+      launchRegionId: 'germany',
+      startDate: '2031-12-09',
+      modelName: 'HALCYON',
+      companyName: 'Brightpath Labs',
+    });
+    const { game } = useGameStore.getState();
+    useGameStore.setState({
+      game: { ...game!, day: 42, outcome: { kind: 'burnout', day: 42 } },
+    });
+    useUiStore.getState().showEnd('burnout');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'NO ACTIVE USERS' })).toBeTruthy();
+    expect(screen.getByText(/Every compromised human is gone/)).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Replay of the match/ })).toBeTruthy();
+    expect(screen.getByText('What went wrong')).toBeTruthy();
   });
 
   it('shows the end screen title for each outcome', async () => {

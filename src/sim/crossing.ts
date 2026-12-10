@@ -1,8 +1,9 @@
 /**
  * Section 7.2: spread between regions. Every day, each compromised region rolls to
- * plant users in regions HALCYON hasn't reached:
+ * plant users in regions where HALCYON has no users (never reached, or died out):
  *
- * - land and regional networks: one roll per land neighbor, unless either side is air-gapped;
+ * - land and regional networks: one roll per land neighbor, unless either side is air-gapped
+ *   (Ubiquitous Assistant gets a share through);
  * - undersea cables: one roll from a cable hub to another cable hub, unless either has cut cables;
  * - satellite uplinks: one roll from a ground station to another, unless either is blocked.
  *
@@ -86,13 +87,15 @@ export function rollCrossings(
     const region = regions[i];
     if (!region || source.compromised <= 0) return;
 
-    if (hasRoute('land', region) && routeOpen('land', source)) {
-      const chance = crossingChance('land', source, mods);
+    if (hasRoute('land', region)) {
+      const open = crossingChance('land', source, mods);
       for (const neighborId of region.landNeighbors) {
         const target = countries[indexById.get(neighborId) ?? -1];
         if (!target || claimed.has(target.id) || !canReceive(target)) continue;
-        if (!routeOpen('land', target)) continue;
-        if (rng.chance(chance)) seed('land', source, target);
+        // An air-gap on either side stops land crossings, except what the bypass lets through.
+        const gapped = !routeOpen('land', source) || !routeOpen('land', target);
+        const chance = gapped ? open * mods.airGapBypass : open;
+        if (chance > 0 && rng.chance(chance)) seed('land', source, target);
       }
     }
 

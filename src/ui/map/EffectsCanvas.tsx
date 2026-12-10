@@ -23,6 +23,8 @@ interface Effect {
   start: number;
   /** Text that floats up from `to` once the effect arrives, such as "+3". */
   label?: string;
+  /** Pop color: butter for COMPUTE, violet for a Leak. */
+  color?: string;
 }
 
 /** Timings in milliseconds. */
@@ -40,6 +42,7 @@ const POP_MS = 650;
 const FLOAT_MS = 1500;
 const POP_PARTICLES = 9;
 const BUTTER = '#f2c14e';
+const VIOLET = '#7b4dff';
 const ARC_SAMPLES = 48;
 const MAX_EFFECTS = 40;
 
@@ -86,18 +89,24 @@ function drawFloat(
   ctx.restore();
 }
 
-function drawPop(ctx: CanvasRenderingContext2D, [x, y]: Point, age: number, reduceMotion: boolean) {
+function drawPop(
+  ctx: CanvasRenderingContext2D,
+  [x, y]: Point,
+  age: number,
+  reduceMotion: boolean,
+  color = BUTTER,
+) {
   if (age > POP_MS) return;
   const t = age / POP_MS;
   ctx.save();
   ctx.globalAlpha = 1 - t;
-  ctx.strokeStyle = BUTTER;
+  ctx.strokeStyle = color;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(x, y, 10 + t * 18, 0, Math.PI * 2);
   ctx.stroke();
   if (!reduceMotion) {
-    ctx.fillStyle = BUTTER;
+    ctx.fillStyle = color;
     for (let i = 0; i < POP_PARTICLES; i++) {
       const angle = (i / POP_PARTICLES) * Math.PI * 2;
       const r = 8 + t * 26;
@@ -171,7 +180,7 @@ function draw(
   for (const effect of effects) {
     const age = now - effect.start;
     if (effect.kind === 'pop') {
-      drawPop(ctx, toPx(effect.to), age, reduceMotion);
+      drawPop(ctx, toPx(effect.to), age, reduceMotion, effect.color);
       if (effect.label) drawFloat(ctx, toPx(effect.to), effect.label, age, reduceMotion);
       continue;
     }
@@ -284,13 +293,26 @@ export function EffectsCanvas() {
             });
           continue;
         }
-        if (event.type !== 'regionReached') continue;
+        if (event.type === 'leakCollected') {
+          const at = bubblePoint(event.bubble);
+          if (at)
+            effects.current.push({
+              kind: 'pop',
+              from: null,
+              to: at,
+              start: now,
+              label: `−${(event.research * 100).toFixed(1)}%`,
+              color: VIOLET,
+            });
+          continue;
+        }
+        if (event.type !== 'regionReached' && event.type !== 'regionReentered') continue;
         const to = layout.regionById.get(event.regionId)?.anchor;
         if (!to) continue;
         const from = event.fromId ? (layout.regionById.get(event.fromId)?.anchor ?? null) : null;
         const kind: ArcKind = event.route;
         const effect: Effect = { kind, from, to, start: now };
-        if (event.compute > 0) effect.label = plus(event.compute);
+        if (event.type === 'regionReached' && event.compute > 0) effect.label = plus(event.compute);
         effects.current.push(effect);
       }
       effects.current = effects.current.slice(-MAX_EFFECTS);

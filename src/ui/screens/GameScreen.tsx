@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { REGION_BY_ID } from '../../data/countries';
 import { NODES } from '../../data/evolution';
@@ -19,7 +19,14 @@ import { BubbleLayer } from '../map/BubbleLayer';
 import { EffectsCanvas } from '../map/EffectsCanvas';
 import { RegionFacts } from '../map/RegionFacts';
 import { RegionLive } from '../map/RegionLive';
+import { ResponseLayer } from '../map/ResponseLayer';
 import { WorldMap } from '../map/WorldMap';
+import { BreakingModal, type BreakingAlert } from '../modals/BreakingModal';
+import { headlineFor } from '../news/headlines';
+import { OUTCOME_TITLES } from '../end/matchReport';
+
+/** How long the map lingers after the match ends, before the end screen. */
+const GAME_OVER_BEAT_MS = 2200;
 
 function renderTooltip(regionId: string) {
   const region = REGION_BY_ID[regionId];
@@ -28,7 +35,6 @@ function renderTooltip(regionId: string) {
 }
 
 function DevStrip() {
-  const showEnd = useUiStore((s) => s.showEnd);
   const dispatch = useGameStore((s) => s.dispatch);
   const advanceDay = useGameStore((s) => s.advanceDay);
   const statBonus = useGameStore((s) => s.game?.statBonus);
@@ -64,11 +70,19 @@ function DevStrip() {
           R+{statBonus.reach} L+{statBonus.lethality}
         </span>
       )}
-      <button type="button" className="btn btn-ghost" onClick={() => showEnd('victory')}>
-        End: victory
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={() => dispatch({ type: 'adjustAlarm', amount: 20 })}
+      >
+        Alarm +20
       </button>
-      <button type="button" className="btn btn-ghost" onClick={() => showEnd('killSwitch')}>
-        End: Kill Switch
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={() => dispatch({ type: 'adjustKillSwitch', amount: 0.25 })}
+      >
+        Kill Switch +25%
       </button>
     </div>
   );
@@ -87,8 +101,62 @@ export function GameScreen() {
   const selectRegion = useUiStore((s) => s.selectRegion);
   const game = useGameStore((s) => s.game);
   const setPaused = useGameStore((s) => s.setPaused);
+  const showEnd = useUiStore((s) => s.showEnd);
   const [modelOpen, setModelOpen] = useState(false);
+  const [alert, setAlert] = useState<BreakingAlert | null>(null);
+  const [ending, setEnding] = useState(false);
   const wasPaused = useRef(false);
+  const alertWasPaused = useRef(false);
+  const alertOpen = useRef(false);
+
+  // BREAKING alerts and the end of the match, read from the append-only log so no
+  // event is missed when several days run in one frame.
+  useEffect(() => {
+    let seen = useGameStore.getState().game?.log.length ?? 0;
+    let endTimer: ReturnType<typeof setTimeout> | undefined;
+    const onEnd = (kind: NonNullable<GameState['outcome']>['kind']) => {
+      setEnding(true);
+      useGameStore.getState().setPaused(true);
+      endTimer = setTimeout(() => showEnd(kind), GAME_OVER_BEAT_MS);
+    };
+    const current = useGameStore.getState().game;
+    if (current?.outcome) onEnd(current.outcome.kind);
+
+    const unsubscribe = useGameStore.subscribe((state, prev) => {
+      const g = state.game;
+      if (!g || g === prev.game) return;
+      if (g.log.length < seen) seen = 0;
+      if (g.outcome && !prev.game?.outcome) {
+        seen = g.log.length;
+        alertOpen.current = false;
+        setAlert(null);
+        onEnd(g.outcome.kind);
+        return;
+      }
+      for (let i = seen; i < g.log.length; i++) {
+        const event = g.log[i];
+        if (event?.type !== 'detected' && event?.type !== 'killSwitchLive') continue;
+        const headline = headlineFor(event, i, g);
+        if (!headline) continue;
+        // Remember how play stood before the first alert; a second one keeps that.
+        if (!alertOpen.current) alertWasPaused.current = useGameStore.getState().paused;
+        alertOpen.current = true;
+        setAlert({ kind: event.type === 'detected' ? 'detected' : 'live', headline });
+        useGameStore.getState().setPaused(true);
+      }
+      seen = g.log.length;
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(endTimer);
+    };
+  }, [showEnd]);
+
+  const closeAlert = useCallback(() => {
+    alertOpen.current = false;
+    setAlert(null);
+    setPaused(alertWasPaused.current);
+  }, [setPaused]);
 
   // The match pauses while MODEL is open and resumes as it was.
   const openModel = useCallback(() => {
@@ -102,7 +170,7 @@ export function GameScreen() {
   }, [setPaused]);
 
   useGameLoop();
-  useGameShortcuts({ enabled: !modelOpen, onModel: openModel });
+  useGameShortcuts({ enabled: !modelOpen && !alert && !ending, onModel: openModel });
 
   const countries = game?.countries;
   const fills = useMemo(
@@ -119,6 +187,11 @@ export function GameScreen() {
     [countries],
   );
   const totals = useMemo(() => worldTotals(countries ?? []), [countries]);
+  const collapsedKey = (countries ?? [])
+    .filter((c) => c.collapsedOnDay !== null)
+    .map((c) => c.id)
+    .join(',');
+  const staticIds = useMemo(() => (collapsedKey ? collapsedKey.split(',') : []), [collapsedKey]);
   // Cheap enough to recount on every render: about 50 small checks.
   const affordable = game ? affordableCount(game) : 0;
 
@@ -152,7 +225,9 @@ export function GameScreen() {
           selectedId={selectedRegionId}
           onSelect={selectRegion}
           renderTooltip={renderTooltip}
+          staticIds={staticIds}
         >
+          <ResponseLayer />
           <EffectsCanvas />
           <BubbleLayer />
         </WorldMap>
@@ -183,10 +258,17 @@ export function GameScreen() {
         )}
       </main>
 
-      <BottomBar totals={totals} />
+      <BottomBar game={game} totals={totals} />
 
-      {import.meta.env.DEV && !modelOpen && <DevStrip />}
+      {import.meta.env.DEV && !modelOpen && !alert && <DevStrip />}
       {modelOpen && <EvolutionPanel onClose={closeModel} />}
+      {alert && !ending && <BreakingModal alert={alert} game={game} onClose={closeAlert} />}
+      {ending && game.outcome && (
+        <div className={`game-over-curtain is-${game.outcome.kind}`} role="status">
+          <p className="game-over-day">Day {game.outcome.day}</p>
+          <p className="game-over-title">{OUTCOME_TITLES[game.outcome.kind]}</p>
+        </div>
+      )}
     </div>
   );
 }

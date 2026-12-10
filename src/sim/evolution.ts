@@ -12,7 +12,7 @@ import type { CountryState, GameState, Route, SimEvent } from './types';
 
 export type NodeStatus = 'evolved' | 'available' | 'locked';
 
-type RequirementState = Pick<GameState, 'killSwitchProgress'>;
+type RequirementState = Pick<GameState, 'killSwitchProgress' | 'killSwitchLiveDay'>;
 
 export function requirementMet(
   requirement: Requirement,
@@ -29,7 +29,8 @@ export function requirementMet(
         : requirement.of;
     return pool.filter((id) => owned.has(id)).length >= requirement.count;
   }
-  return state.killSwitchProgress !== null;
+  // Something to sabotage: the project is underway and not yet live.
+  return state.killSwitchProgress !== null && state.killSwitchLiveDay === null;
 }
 
 export function prerequisitesMet(
@@ -41,7 +42,7 @@ export function prerequisitesMet(
 }
 
 export function nodeStatus(
-  state: Pick<GameState, 'evolved' | 'killSwitchProgress'>,
+  state: Pick<GameState, 'evolved' | 'killSwitchProgress' | 'killSwitchLiveDay'>,
   node: EvolutionNode,
 ): NodeStatus {
   const owned = new Set(state.evolved);

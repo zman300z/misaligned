@@ -7,6 +7,7 @@ import './styles/global.css';
 import './styles/screens.css';
 import './styles/map.css';
 import './styles/evolution.css';
+import './styles/response.css';
 import { App } from './ui/App';
 
 const container = document.getElementById('root');

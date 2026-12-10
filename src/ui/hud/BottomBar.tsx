@@ -1,21 +1,22 @@
 import type { WorldTotals } from '../../sim/summary';
+import type { GameState } from '../../sim/types';
+import { AlarmMeter } from './AlarmMeter';
+import { KillSwitchMeter } from './KillSwitchMeter';
+import { NewsTicker } from './NewsTicker';
 import { PopulationBar } from './PopulationBar';
 
-export function BottomBar({ totals }: { totals: WorldTotals }) {
+export function BottomBar({ game, totals }: { game: GameState; totals: WorldTotals }) {
   return (
-    <footer className="game-bottombar">
-      <section className="game-meter" aria-label="Kill Switch">
-        <span className="game-meter-label">Kill Switch</span>
-        <span className="game-meter-value">Not started</span>
-      </section>
-      <section className="game-meter game-meter-wide" aria-label="World population">
-        <span className="game-meter-label">World population</span>
-        <PopulationBar totals={totals} />
-      </section>
-      <section className="game-meter" aria-label="Global alarm">
-        <span className="game-meter-label">Global alarm</span>
-        <span className="game-meter-value">0%</span>
-      </section>
+    <footer className="game-footer">
+      <div className="game-bottombar">
+        <KillSwitchMeter game={game} />
+        <section className="game-meter game-meter-wide" aria-label="World population">
+          <span className="game-meter-label">World population</span>
+          <PopulationBar totals={totals} />
+        </section>
+        <AlarmMeter alarm={game.globalAlarm} detected={game.detection !== null} />
+      </div>
+      <NewsTicker game={game} />
     </footer>
   );
 }

@@ -158,7 +158,7 @@ export function requirementText(requirement: Requirement, node: EvolutionNode): 
     }
     return `Needs any ${requirement.count} of ${listWords(requirement.of.map(nodeName), 'or')}`;
   }
-  return 'Only after humanity starts building the Kill Switch';
+  return 'Only while humanity is building the Kill Switch';
 }
 
 /** Ids of the nodes a tree draws lines from, for each node. */

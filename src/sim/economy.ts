@@ -3,9 +3,10 @@
  * Node bubbles. Disruption multiplies passive income and how often bubbles appear:
  * the more visibly HALCYON changes society, the more it earns.
  */
-import { BUBBLES, ECONOMY, type StatBlock } from '../data/balance';
+import { BUBBLES, ECONOMY, LEAKS, type StatBlock } from '../data/balance';
 import type { RegionDef } from '../data/countries';
 import { clamp } from './math';
+import { hasLabs, isAudited } from './response';
 import type { Rng } from './rng';
 import type { Bubble, CountryState } from './types';
 
@@ -34,10 +35,13 @@ export function passiveIncome(
   countries.forEach((c, i) => {
     compromised += c.compromised;
     const region = regions[i];
-    if (region && c.population > 0)
+    // Seized data centers are Kill Switch labs now and pay nothing.
+    if (region && c.population > 0 && !hasLabs(c))
       dataCenters += region.dataCenters * (c.compromised / c.population);
   });
+  if (compromised <= 0) return flatPerDay * incomeMultiplier(stats);
   const base =
+    ECONOMY.subscriptionsPerDay +
     ECONOMY.passivePerLog * Math.log10(1 + compromised) +
     ECONOMY.dataCenterRate * dataCenters +
     flatPerDay;
@@ -85,7 +89,9 @@ export function updateBubbles(
   rng: Rng,
 ): BubbleUpdate {
   const kept = bubbles.filter((b) => day - b.day < BUBBLES.maxAgeDays);
-  if (kept.length >= BUBBLES.maxActive) return { bubbles: kept, nextBubbleId };
+  if (kept.filter((b) => b.kind === 'compute').length >= BUBBLES.maxActive) {
+    return { bubbles: kept, nextBubbleId };
+  }
 
   let regionId: string | null = null;
   const launch = countries.find((c) => c.id === launchRegionId);
@@ -110,4 +116,43 @@ export function updateBubbles(
     day,
   };
   return { bubbles: [...kept, bubble], nextBubbleId: nextBubbleId + 1 };
+}
+
+/** Leak bubbles appear while research is underway: more of them where audits are running. */
+export function leakSpawnChance(countries: readonly CountryState[]): number {
+  const audited = countries.filter(isAudited).length;
+  return clamp(LEAKS.spawnChance + LEAKS.auditChance * audited, 0, 1);
+}
+
+/**
+ * Adds a Leak bubble over a region funding the Kill Switch, maybe. `weight` says how
+ * much each region contributes to research; leaks appear where the work is. While no
+ * research is underway (before detection, or once the Kill Switch is live) leaks vanish.
+ */
+export function updateLeaks(
+  bubbles: readonly Bubble[],
+  nextBubbleId: number,
+  day: number,
+  researching: boolean,
+  countries: readonly CountryState[],
+  weight: (country: CountryState, index: number) => number,
+  rng: Rng,
+): BubbleUpdate {
+  if (!researching) {
+    const kept = bubbles.filter((b) => b.kind !== 'leak');
+    return { bubbles: kept.length === bubbles.length ? bubbles : kept, nextBubbleId };
+  }
+  if (bubbles.filter((b) => b.kind === 'leak').length >= LEAKS.maxActive) {
+    return { bubbles, nextBubbleId };
+  }
+  if (!rng.chance(leakSpawnChance(countries))) return { bubbles, nextBubbleId };
+  const candidates = countries.flatMap((country, i) => {
+    const w = weight(country, i) * (isAudited(country) ? 2 : 1);
+    return w > 0 ? [{ country, w }] : [];
+  });
+  if (candidates.length === 0) return { bubbles, nextBubbleId };
+  const { country } = rng.weighted(candidates, (c) => c.w);
+  const value = Math.round(rng.range(LEAKS.research.min, LEAKS.research.max) * 1000) / 1000;
+  const bubble: Bubble = { id: nextBubbleId, kind: 'leak', regionId: country.id, value, day };
+  return { bubbles: [...bubbles, bubble], nextBubbleId: nextBubbleId + 1 };
 }

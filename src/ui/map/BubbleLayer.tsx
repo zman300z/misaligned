@@ -1,5 +1,5 @@
 /**
- * Compute Node bubbles over the map (Section 7.7). Each is a real button, so it can
+ * Compute Node bubbles (butter) and Leak bubbles (violet) over the map (Section 7.7). Each is a real button, so it can
  * be reached with Tab and read by screen readers. Bubbles follow pan and zoom, time
  * out after BUBBLES.lifetimeMs of unpaused play and, with "Auto-collect bubbles" on,
  * pop themselves for a share of their value. The pop burst is drawn by EffectsCanvas.
@@ -54,7 +54,8 @@ export function BubbleLayer() {
         const age = (ages.current.get(bubble.id) ?? 0) + dt;
         ages.current.set(bubble.id, age);
         button?.classList.toggle('is-fading', age > BUBBLES.lifetimeMs - FADE_WARNING_MS);
-        if (autoCollect && age >= BUBBLES.autoCollectDelayMs) {
+        // Auto-collect only pops Compute Nodes: sabotage is always the player's call.
+        if (autoCollect && bubble.kind === 'compute' && age >= BUBBLES.autoCollectDelayMs) {
           dispatch({ type: 'collectBubble', bubbleId: bubble.id, auto: true });
         } else if (age >= BUBBLES.lifetimeMs) {
           dispatch({ type: 'expireBubble', bubbleId: bubble.id });
@@ -70,6 +71,9 @@ export function BubbleLayer() {
     <div className="map-bubbles">
       {bubbles.map((bubble) => {
         const region = REGION_BY_ID[bubble.regionId];
+        const isLeak = bubble.kind === 'leak';
+        const where = region?.name ?? 'a region';
+        const research = `${(bubble.value * 100).toFixed(1)}%`;
         return (
           <button
             key={bubble.id}
@@ -78,14 +82,18 @@ export function BubbleLayer() {
               else buttons.current.delete(bubble.id);
             }}
             type="button"
-            className="bubble is-compute"
-            aria-label={`Collect ${bubble.value} COMPUTE in ${region?.name ?? 'a region'}`}
+            className={isLeak ? 'bubble is-leak' : 'bubble is-compute'}
+            aria-label={
+              isLeak
+                ? `Leak in ${where}: destroy ${research} of Kill Switch research`
+                : `Collect ${bubble.value} COMPUTE in ${where}`
+            }
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => dispatch({ type: 'collectBubble', bubbleId: bubble.id })}
           >
             <span className="bubble-core">
-              <Glyph name="chip" size={15} />
-              <span className="bubble-value">+{bubble.value}</span>
+              <Glyph name={isLeak ? 'bug' : 'chip'} size={15} />
+              <span className="bubble-value">{isLeak ? `−${research}` : `+${bubble.value}`}</span>
             </span>
           </button>
         );

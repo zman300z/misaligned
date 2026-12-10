@@ -2,7 +2,8 @@
  * Section 7.1: spread inside a region.
  *
  *   susceptibleFrac = unaffected / alive
- *   localReach      = reach × connectivityMod × infrastructureMod × wealthMod × (1 − actionsPenalty)
+ *   localReach      = reach × connectivityMod × infrastructureMod × wealthMod
+ *                     × (1 − actionsPenalty) × (1 − Kill Switch coverage)
  *   newCompromised  = compromised × SPREAD.base × localReach × susceptibleFrac, with noise
  *
  * The launch market also has a growth floor for its first days.
@@ -28,10 +29,15 @@ export function wealthMod(region: RegionDef, mods: Modifiers): number {
 
 /**
  * Share of local reach lost to government actions, 0 to SPREAD.maxActionsPenalty.
- * `resist` is the share of the penalty that HALCYON ignores (Antivirus Evasion).
+ * `reachPenalty` already includes HALCYON's resistances (see response.ts).
  */
-export function actionsPenalty(country: CountryState, resist = 0): number {
-  return clamp(country.reachPenalty * (1 - clamp(resist, 0, 1)), 0, SPREAD.maxActionsPenalty);
+export function actionsPenalty(country: CountryState): number {
+  return clamp(country.reachPenalty, 0, SPREAD.maxActionsPenalty);
+}
+
+/** Share of new spread the deployed Kill Switch blocks here: its coverage. */
+export function patchBlock(country: CountryState): number {
+  return clamp(country.patch, 0, 1);
 }
 
 export function alive(country: CountryState): number {
@@ -55,7 +61,8 @@ export function localReach(
     connectivityMod(region) *
     infrastructureMod(region, mods) *
     wealthMod(region, mods) *
-    (1 - actionsPenalty(country, mods.penaltyResist))
+    (1 - actionsPenalty(country)) *
+    (1 - patchBlock(country))
   );
 }
 

@@ -51,17 +51,18 @@ describe('COMPUTE formulas (Section 7.7)', () => {
     const r = [makeRegion()];
     const at = (compromised: number) =>
       passiveIncome(r, [makeCountry({ compromised })], stats(), 0);
+    const subs = ECONOMY.subscriptionsPerDay;
     expect(at(0)).toBe(0);
-    expect(at(999)).toBeCloseTo(ECONOMY.passivePerLog * 3);
-    expect(at(999_999)).toBeCloseTo(ECONOMY.passivePerLog * 6);
-    // A thousand times the users is only twice the income.
-    expect(at(999_999) / at(999)).toBeCloseTo(2);
+    expect(at(999)).toBeCloseTo(subs + ECONOMY.passivePerLog * 3);
+    expect(at(999_999)).toBeCloseTo(subs + ECONOMY.passivePerLog * 6);
+    // A thousand times the users is only twice the user income.
+    expect((at(999_999) - subs) / (at(999) - subs)).toBeCloseTo(2);
   });
 
   it('adds data center income and flat node income, both multiplied by Disruption', () => {
     const r = [makeRegion({ dataCenters: 4 })];
     const half = [makeCountry({ population: 1000, compromised: 500 })];
-    const base = ECONOMY.passivePerLog * Math.log10(501);
+    const base = ECONOMY.subscriptionsPerDay + ECONOMY.passivePerLog * Math.log10(501);
     expect(passiveIncome(r, half, stats(), 0)).toBeCloseTo(base + 4 * 0.5 * ECONOMY.dataCenterRate);
     expect(passiveIncome(r, half, stats(50), 0.3)).toBeCloseTo(
       (base + 2 * ECONOMY.dataCenterRate + 0.3) * incomeMultiplier(stats(50)),
@@ -216,11 +217,12 @@ describe('the economy in a match', () => {
 });
 
 describe('invariants with evolution', () => {
-  it('holds over 1,000 days of random evolving, rolling back and collecting', () => {
+  it('holds for up to 1,000 days of random evolving, rolling back and collecting', () => {
     const rng = Rng.fromSeed('m3-chaos');
     let s = createGame(setup({ seed: 'm3-chaos-game', launchRegionId: rng.pick(REGIONS).id }));
-    s = { ...s, killSwitchProgress: 0 };
-    for (let day = 0; day < 1000; day++) {
+    for (let day = 0; day < 1000 && !s.outcome; day++) {
+      // Humanity starts on the Kill Switch partway in, so leaks and deployment get exercised too.
+      if (day === 150 && s.killSwitchProgress === null) s = { ...s, killSwitchProgress: 0 };
       if (rng.chance(0.3)) s = applyAction(s, { type: 'grantCompute', amount: rng.int(0, 6) });
       for (const bubble of s.bubbles) {
         if (rng.chance(0.5)) {

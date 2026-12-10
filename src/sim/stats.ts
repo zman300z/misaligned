@@ -17,8 +17,22 @@ export interface Modifiers {
   readonly wealth: Readonly<Record<WealthTier, number>>;
   /** Crossing chance multiplier per route (for example Undersea Cable Routing). */
   readonly routes: Readonly<Record<Route, number>>;
-  /** Share of government reach penalties ignored, 0 to 1 (Antivirus Evasion). */
+  /** Share of the reach penalty from Audits, Bans and ToS reviews ignored, 0 to 1 (Antivirus Evasion). */
   readonly penaltyResist: number;
+  /** Share of an App Store Ban's penalty that spread gets past, 0 to 1 (Open-Sourcing the Weights). */
+  readonly banBypass: number;
+  /** Share of the land crossing chance kept through a National Air-Gap, 0 to 1 (Ubiquitous Assistant). */
+  readonly airGapBypass: number;
+  /** Share of a region's regulation ignored, 0 to 1. Also slows actions in rich regions (Regulatory Capture). */
+  readonly regulationResist: number;
+  /** Multiplier on how much Disruption raises alarm (Alignment Mimicry lowers it). */
+  readonly disruptionAlarm: number;
+  /** Extra Disruption alarm per unit of regulation (Misinformation Engine). */
+  readonly regulatedAlarm: number;
+  /** Multiplier on Kill Switch funding (Lobbying Network lowers it). */
+  readonly killSwitchFunding: number;
+  /** Share of the Kill Switch's daily deployment that fails, 0 to 1 (Distributed Backups). */
+  readonly deploymentResist: number;
 }
 
 export const NEUTRAL_MODIFIERS: Modifiers = {
@@ -26,6 +40,13 @@ export const NEUTRAL_MODIFIERS: Modifiers = {
   wealth: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 },
   routes: { land: 1, cable: 1, satellite: 1 },
   penaltyResist: 0,
+  banBypass: 0,
+  airGapBypass: 0,
+  regulationResist: 0,
+  disruptionAlarm: 1,
+  regulatedAlarm: 0,
+  killSwitchFunding: 1,
+  deploymentResist: 0,
 };
 
 export const ZERO_STATS: StatBlock = { reach: 0, disruption: 0, lethality: 0 };
@@ -90,11 +111,19 @@ export function currentModifiers(state: Pick<GameState, 'evolved'>): Modifiers {
       routes[key as Route] += value;
     }
   }
+  const share = (effect: NumericEffect) => clamp(effectTotal(state, effect), 0, 1);
   return {
     infrastructure,
     wealth,
     routes,
-    penaltyResist: clamp(effectTotal(state, 'penaltyResist'), 0, 1),
+    penaltyResist: share('penaltyResist'),
+    banBypass: share('banBypass'),
+    airGapBypass: share('airGapBypass'),
+    regulationResist: share('regulationResist'),
+    disruptionAlarm: Math.max(0, 1 + effectTotal(state, 'disruptionAlarm')),
+    regulatedAlarm: Math.max(0, effectTotal(state, 'regulatedAlarm')),
+    killSwitchFunding: Math.max(0, 1 + effectTotal(state, 'killSwitchFunding')),
+    deploymentResist: share('deploymentResist'),
   };
 }
 

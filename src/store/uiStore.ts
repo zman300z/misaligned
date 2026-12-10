@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import type { TreeId } from '../data/evolution';
+import type { OutcomeKind } from '../sim/types';
 import { readFlag, STORAGE_KEYS, writeFlag } from './persistence';
 
 export type ScreenId =
@@ -17,8 +18,8 @@ export type ScreenId =
 
 export type ProfileTab = 'unlocks' | 'stats';
 
-/** How a match ended. The sim owns this from M4; the UI store only routes to the end screen. */
-export type OutcomeKind = 'victory' | 'killSwitch' | 'burnout' | 'merge';
+/** How a match ended. The sim owns it; the UI store only routes to the end screen. */
+export type { OutcomeKind };
 
 export interface UiState {
   screen: ScreenId;

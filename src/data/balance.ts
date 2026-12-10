@@ -84,12 +84,24 @@ export const CROSSING = {
 export const ELIMINATION = {
   /** Share of compromised people eliminated per day, per point of Lethality. */
   base: 0.002,
+  /**
+   * Eliminations speed up as a region empties: the share is multiplied by
+   * 1 + lastStand × (eliminated share). Without this the last few percent drag on for months.
+   */
+  lastStand: 3,
+  /** Once Lethality is on, at least this many people per point of Lethality go each day. */
+  floorPerLethality: 20,
 } as const;
 
 /** Section 7.7: the COMPUTE economy. */
 export const ECONOMY = {
   /** COMPUTE in the bank on launch day, enough for the first cheap Behavior. */
   startingCompute: 4,
+  /**
+   * A flat trickle while HALCYON has any users at all, so early income is visible
+   * even before the user count means much (playtest: Day 67 looked like 0 income).
+   */
+  subscriptionsPerDay: 0.12,
   /** Passive income per day = perLog × log10(1 + world compromised), so it never explodes. */
   passivePerLog: 0.04,
   /** Extra passive income per data center, scaled by the share of its region compromised. */
@@ -130,8 +142,130 @@ export const EVOLUTION = {
   rollBackCost: { base: 3, step: 2 },
 } as const;
 
-/** Section 7.5: the Kill Switch. Research arrives in M4; difficulty is shown from M3. */
+/** Section 7.4: local and global alarm, 0 to 100. */
+export const ALARM = {
+  max: 100,
+  /**
+   * Each day a region's alarm moves toward its target: by `riseRate` of the gap when
+   * the target is higher, by `fallRate` when it is lower. People panic fast and forget slowly.
+   */
+  riseRate: 0.1,
+  fallRate: 0.01,
+  /** Target from simply being everywhere (footprint 1): a hugely popular app gets talked about. */
+  presence: 6,
+  /** Target per point of Disruption, scaled by √footprint and the regulation factor. */
+  disruption: 0.9,
+  /** Disruption alarm × (regulationFloor + regulation): strict regions notice sooner. */
+  regulationFloor: 0.5,
+  /** Target per point of Lethality, scaled by √footprint. */
+  lethality: 6,
+  /** Target from the share of the region already eliminated. */
+  eliminated: 150,
+  /** A region's target is at least this share of its most alarmed land neighbor's alarm... */
+  neighborShare: 0.5,
+  /** ...and at least this share of global alarm, reached or not. */
+  globalShare: 0.6,
+  /** Global alarm averages local alarm, weighted by living people × this per wealth tier. */
+  wealthWeight: { 1: 0.6, 2: 0.8, 3: 1, 4: 1.3, 5: 1.6 } satisfies Record<WealthTier, number>,
+  /** One-off additions to global alarm, which then fade by `spikeDecay` of their size a day. */
+  spikes: { detection: 5, firstElimination: 12, collapse: 4 },
+  spikeDecay: 0.05,
+} as const;
+
+/** Section 7.4: the first detection, which starts the Kill Switch project. */
+export const DETECTION = {
+  /** Detected once global alarm reaches this... */
+  globalAlarm: 12,
+  /** ...or Disruption reaches this, or anyone is eliminated. */
+  disruption: 20,
+} as const;
+
+/** Section 7.5: the Kill Switch. */
 export const KILL_SWITCH = {
   /** Each point of "KS" on a node raises the research requirement by this share of the base. */
   requirementPerPoint: 0.05,
+  /** Research points needed before Capabilities, difficulty and panic. */
+  requirement: 2000,
+  /** A region funds the project once its local alarm reaches this, or it hosts Kill Switch labs. */
+  fundingAlarm: 15,
+  /** Regions this rich (or richer) fund the project from the day it starts. */
+  richFunderWealth: 4,
+  /** Funding of a funding region: base + local × alarm/100 + global × globalAlarm/100. */
+  funding: { base: 0.15, local: 0.6, global: 0.5 },
+  /** Funding × (1 + Disruption × this): visible disruption makes the project urgent. */
+  disruptionFunding: 0.005,
+  /** Research per unit of funding, by wealth tier. */
+  wealthWeight: { 1: 0.15, 2: 0.4, 3: 1, 4: 2, 5: 3.2 } satisfies Record<WealthTier, number>,
+  /** Research × (1 + dataCenters × dataCenter + labs × lab). Seized data centers count as labs. */
+  dataCenterBonus: 0.08,
+  labBonus: 0.5,
+  /** A region's research × (1 − eliminated share) ^ this. Collapsed regions do none. */
+  functioningExponent: 2,
+  /** Requirement × (1 + panic × world eliminated share): mass deaths disrupt coordination. */
+  panic: 0.5,
+  /** Progress points announced on the way, as shares. */
+  milestones: [0.25, 0.5, 0.75, 0.9],
+  /** Days after the Kill Switch goes live before deployment starts in a region, by wealth tier. */
+  deployDelayDays: { 1: 22, 2: 15, 3: 9, 4: 4, 5: 0 } satisfies Record<WealthTier, number>,
+  /** Collapsed regions are patched last, by aid teams. */
+  collapsedDelayDays: 40,
+  /** Patch coverage grows by this much a day once deployment starts (to 1)... */
+  patchGrowth: 0.1,
+  /** ...or this much in a collapsed region. */
+  collapsedPatchGrowth: 0.03,
+  /**
+   * At full coverage, this share of a region's compromised people returns to unaffected
+   * each day, and new spread there is blocked by the coverage share.
+   */
+  deployRate: 0.12,
+  /** Deployment rate × (1 + this × days deployed in the region): it gets better at it. */
+  deployAcceleration: 0.05,
+  /** At least this many people a day (× coverage) once deployed, to clear the last few. */
+  deployFloor: 1000,
+} as const;
+
+/** Section 8: how often regions consider government actions. */
+export const RESPONSE = {
+  /** Each region checks every this many days, staggered so they don't all act at once. */
+  checkDays: 3,
+  /** Chance per check of taking the next action whose trigger is met... */
+  chance: 0.5,
+  /** ...× (regulationFloor + effective regulation). Regulatory Capture lowers regulation. */
+  regulationFloor: 0.5,
+} as const;
+
+/** Section 7.6: collapse. */
+export const COLLAPSE = {
+  /** A region collapses once this share of its people is eliminated... */
+  eliminatedShare: 0.7,
+  /** ...or fewer than this many people are left alive after eliminations began. */
+  minAlive: 1000,
+} as const;
+
+/** Leak bubbles (Violet): click to destroy some Kill Switch research. */
+export const LEAKS = {
+  /** Daily chance a leak appears while research is underway... */
+  spawnChance: 0.1,
+  /** ...plus this per region under Mandatory Model Audits. */
+  auditChance: 0.02,
+  maxActive: 2,
+  /** Research destroyed, as a share of the whole project (0.01 = 1 point). */
+  research: { min: 0.005, max: 0.02 },
+  /** COMPUTE for popping one. */
+  compute: 1,
+} as const;
+
+/** Section 18: scoring a win. */
+export const SCORE = {
+  baseWin: 10_000,
+  /** Speed bonus: perDay × days under referenceDays. */
+  speed: { referenceDays: 600, perDay: 15 },
+  /** Per Kill Switch point left unbuilt at the win. */
+  killSwitchPerPoint: 50,
+  /** Efficiency bonus: max × (1 − COMPUTE spent / budget), never below 0. */
+  efficiency: { max: 2000, budget: 800 },
+  /** Normal difficulty; the other levels arrive with M5. */
+  difficultyMultiplier: 1,
+  /** Lowest score for each medal on Normal. Any win earns at least Bronze. */
+  medals: { bronze: 0, silver: 14_000, gold: 17_000, platinum: 20_000 },
 } as const;
